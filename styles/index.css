@@ -10,7 +10,7 @@
        base        重置、相机构图叠层、全局排版
        components  chip / btn / field / slider / cmd / cmdchip
        screens     AR 运行时叠层与模式显隐
-       page        落地页版式、展开交互、底部光带、入场编排
+       page        落地页版式、内容入口（.entrybar）、底部光带、入场编排
    ========================================================================== */
 
 @layer tokens, base, components, screens, page;

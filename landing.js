@@ -514,10 +514,12 @@
       if (!url) return Promise.reject(new Error('useGLB 需要一个 .glb 地址'));
       return Promise.all([
         import('./samples/three-webxr-hittest/libs/three.module.js'),
-        import('./samples/three-webxr-hittest/libs/jsm/loaders/GLTFLoader.js')
+        import('./samples/three-webxr-hittest/libs/jsm/loaders/GLTFLoader.js'),
+        import('./samples/three-webxr-hittest/libs/jsm/loaders/DRACOLoader.js')
       ]).then(function (mods) {
         var THREE = mods[0];
         var GLTFLoader = mods[1].GLTFLoader;
+        var DRACOLoader = mods[2].DRACOLoader;
         stopLoop();
         mode = 'glb';
 
@@ -529,6 +531,8 @@
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         var scene = new THREE.Scene();
         var camera = new THREE.PerspectiveCamera(32, 1, 0.01, 100);
+        camera.position.set(0, 0, 2.3); 
+        camera.lookAt(0, 0, 0); 
 
         scene.add(new THREE.HemisphereLight(0xd9fff0, 0x0b0f10, 1.1));
         var key = new THREE.DirectionalLight(0xffffff, 1.5);
@@ -538,6 +542,10 @@
         rim.position.set(-3, 1.6, -2.4);
         scene.add(rim);
 
+        var draco = new DRACOLoader(); 
+        draco.setDecoderPath('./samples/three-webxr-hittest/libs/jsm/libs/draco/gltf/'); 
+        var loader = new GLTFLoader();
+        loader.setDRACOLoader(draco);
         var group = new THREE.Group();
         scene.add(group);
         var mixer = null;

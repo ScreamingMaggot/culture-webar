@@ -1,7 +1,7 @@
 /* ==========================================================================
    龙马 · 落地页
-   结构：#brandbar（固定左上）→ hero slogan → 控制栏 → 3D 展示区
-        → 两个模式入口（悬停/点按展开三条说明）→ #footbar（固定底部）
+   结构：#brandbar（固定左上）→ hero slogan → 内容入口（神话传说 / 原理介绍）
+        → 3D 展示区 → 两个模式入口（悬停/点按展开三条说明）→ #footbar（固定底部）
    ========================================================================== */
 
 @layer page {
@@ -139,7 +139,7 @@
 
   /* ====================== Slogan ====================== */
   .hero {
-    padding: 4px 0 32px;
+    padding: 120x 0 16px;
     text-align: center;
   }
 
@@ -159,14 +159,14 @@
   }
 
   /* 打字完成后常驻的细线，给 slogan 一个落点 */
-  .slogan-rule {
+  /* .slogan-rule {
     width: 44px;
     height: 1px;
     margin: 22px auto 0;
     background: linear-gradient(90deg, transparent, var(--jade-line), transparent);
     transform: scaleX(0);
     transition: transform .9s var(--ease-out) .1s;
-  }
+  } */
   .slogan-rule.on { transform: none; }
 
   /* ====================== 控制栏 ====================== */
@@ -448,6 +448,114 @@
     animation-delay: calc(.62s + var(--i) * .28s);
   }
 
+  /* ====================== 内容入口 ======================
+     神话传说（左）/ 原理介绍（右）：文字上方一排，与下方 .modes 同栅格，
+     于是文本竖线与掌心/桌面图标竖线重合。悬停或键盘聚焦时，文字下方
+     长出一条外端平直、朝页面中央接半圆的绿色底纹；底纹高度 = .entry 高度，
+     所以 .entry 自己占满这段空间，不会盖住底下的展示区与模式入口。
+     ====================================================== */
+  .entrybar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 48px;
+    margin: calc(var(--lh-unit) * 2 + 20px) 0 0;
+
+    --plate-w: min(60vw, 900px);              /* 约页宽 3/5；900px 上限防压到对侧文字 */
+    --plate-h: clamp(280px, 24vw, 370px);     /* = 2.5 × 原 112~148px */
+    --plate-top: 18px;                        /* 文字距底纹上沿 */
+    --label-h: calc(var(--fs-mode) * 1.3);    /* 一行文字的排版高度 = 字号 × 行高 */
+    /* 文字下方留白区：正好补到框底，于是 .entry 高度 = --plate-h */
+    --note-h: calc(var(--plate-h) - var(--plate-top) - var(--label-h));
+  }
+
+  .entry {
+    position: relative;
+    justify-self: center;                     /* 居列中，与下方图标对齐 */
+    display: flex;
+    flex-direction: column;                   /* 文字在上，占位区在下 */
+    align-items: center;
+    padding: var(--plate-top) 18px 0;
+    color: var(--text);
+    font-family: var(--font-serif);
+    font-size: var(--fs-mode);
+    font-weight: 600;
+    letter-spacing: .18em;
+    line-height: 1.3;
+    text-align: center;
+    text-decoration: none;
+    isolation: isolate;                       /* 让 z-index:-1 的底纹只压在本入口内 */
+  }
+
+  .entry-label {
+    display: inline-block;
+    margin-right: -.18em;                     /* 抵消末字后的字距，视觉居中 */
+    transition: transform .3s var(--ease-out);
+  }
+  /* 放大加粗，并下移 15px；仍在框的上沿区域 */
+  .entry:hover .entry-label,
+  .entry:focus-visible .entry-label {
+    transform: translateY(15px) scale(1.3);
+    font-weight: 700;
+  }
+
+  /* 底纹：宽度 0 → --plate-w；外端平直，朝页面中央的一端接半圆 */
+  .entry::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 0;
+    z-index: -1;
+    width: 0;
+    height: var(--plate-h);
+    transform: translateX(-50%);
+    pointer-events: none;                     /* 只有文字/占位区响应悬停与点击 */
+    transition: width .3s var(--ease-out);
+  }
+  .entry--myth::before {
+    border-radius: 0 var(--r-pill) var(--r-pill) 0;
+    background: linear-gradient(90deg, rgba(99, 216, 163, .20), rgba(99, 216, 163, .50));
+  }
+  .entry--principle::before {
+    border-radius: var(--r-pill) 0 0 var(--r-pill);
+    background: linear-gradient(270deg, rgba(99, 216, 163, .20), rgba(99, 216, 163, .50));
+  }
+
+  .entry:hover::before,
+  .entry:focus-visible::before { width: var(--plate-w); }
+
+  /* ---------- 文字下方的占位区（未展开时也显示一行占位文字） ---------- */
+  .entry-note {
+    align-self: stretch;
+    display: grid;
+    place-items: center;
+    height: var(--note-h);
+    overflow: hidden;
+    color: var(--text-2);
+    font-family: var(--font-sans);
+    font-size: var(--fs-body);
+    font-weight: 400;
+    letter-spacing: .06em;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  /* 展开：从下往上 1.5s 浮现，落定后接与 .mode-desc 同参数的上下浮动 */
+  .entry:hover .entry-note,
+  .entry:focus-visible .entry-note {
+    animation: noteRise 1.5s var(--ease-out) both,
+               noteBob 3.4s ease-in-out 1.5s infinite;
+  }
+
+  @keyframes noteRise {
+    from { opacity: 0; transform: translateY(60px); }
+    to   { opacity: 1; transform: none; }
+  }
+  /* 与 bob 同参：3.4s 一循环、上下 ±6px；用独立的 translate 不与浮现冲突 */
+  @keyframes noteBob {
+    0%, 100% { translate: 0 0; }
+    50%      { translate: 0 -6px; }
+  }
+
   /* ====================== 底部大赛条 ====================== */
   #footbar {
     position: fixed;
@@ -586,6 +694,7 @@
   #start.intro .hero        { animation: riseIn .8s var(--ease-out) .16s both; }
   #start.intro .ctlbar      { animation: riseIn .8s var(--ease-out) .34s both; }
   #start.intro .stage        { animation: riseIn 1s var(--ease-out) .5s both; }
+  #start.intro .entrybar     { animation: riseIn .8s var(--ease-out) .66s both; }
   #start.intro .modes        { animation: riseIn .8s var(--ease-out) .74s both; }
   #start.intro #footbar      { animation: riseIn .7s var(--ease-out) .9s both; }
 
@@ -647,6 +756,15 @@
       margin-top: calc(var(--lh-unit) * 2 + 16px);
     }
 
+    /* 与 .modes 同步换单列，列中心仍与图标重合 */
+    .entrybar {
+      grid-template-columns: 1fr;
+      gap: 24px;
+      margin-top: calc(var(--lh-unit) * 2 + 16px);
+      --plate-w: 60vw;
+      --plate-h: 270px;                       /* 108px × 2.5 */
+    }
+
     .mode-art { width: clamp(112px, 24vh, 160px); height: clamp(112px, 24vh, 160px); }
 
     .pops {
@@ -674,6 +792,7 @@
     #start.intro .stage,
     #start.intro .modes,
     #start.intro #footbar,
+    #start.intro .entrybar,
     #footbar .wave,
     #footbar .wave-line,
     #footbar::after,
@@ -687,6 +806,11 @@
       transform: none;
       translate: none;
     }
+
+    .entry::before,
+    .entry-label { transition: none; }
+    .entry:hover .entry-note,
+    .entry:focus-visible .entry-note { animation: none; }
     .mode-wrap:hover .mode-art,
     .mode-wrap.is-open .mode-art,
     .mode-card:focus-visible .mode-art { transform: none; }

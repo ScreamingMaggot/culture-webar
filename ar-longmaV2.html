@@ -25,10 +25,23 @@
         </div>
       </header>
 
+      
       <section class="hero">
-        <p class="slogan"><span class="typed" id="sloganText">可以写一点介绍</span></p>
+        <p class="slogan"><span class="typed" id="sloganText">龙马负图</span></p>
         <!--div class="slogan-rule" aria-hidden="true"></div-->
       </section>
+
+      <!-- 内容入口：神话传说（左）/ 原理介绍（右）。目标页面未开发，点击由页尾脚本留在本页 -->
+      <nav class="entrybar" aria-label="内容导航">
+        <a class="entry entry--myth" href="#myth" data-route="myth">
+          <span class="entry-label">神话传说</span>
+          <span class="entry-note">待定文字占位</span>
+        </a>
+        <a class="entry entry--principle" href="#principle" data-route="principle">
+          <span class="entry-label">原理介绍</span>
+          <span class="entry-note">待定文字占位</span>
+        </a>
+      </nav>
 
       <div class="ctlbar" role="group" aria-label="设备与模型">
         <label class="field"><span>摄像头</span><select id="cam"><option value="__auto__">自动（掌心用前置 / 桌面用后置）</option></select></label>
@@ -40,6 +53,7 @@
       <section class="stage" id="stage" aria-label="龙马三维环绕展示">
         <canvas id="fx"></canvas>
       </section>
+
 
       <!-- 换成真实照片：给 .mode-wrap 加 data-img，并设 --mode-img 指向图片路径 -->
       <div class="modes">
@@ -155,10 +169,11 @@
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
     import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
     import { BleClient, hex } from './ble.js?v=L2026-10-21g';
-        import { palmBasis, toDisplay, HS_DEFAULT } from './palmframe.js?v=L2026-10-21g';
+    import { palmBasis, toDisplay, HS_DEFAULT } from './palmframe.js?v=L2026-10-21g';
     import { MODELS, a19Columns, standColumns } from './models.js?v=L2026-10-21g';
     import { homography, poseFromHomography, rectCorners, inv3, applyH } from './tablepose.js?v=L2026-10-21g';
 
+    window.__stage.useGLB('./assets/longma_zwrgj7.glb');
     const VER = 'L2026-10-21g';
     document.getElementById('ver').textContent = '版本 ' + VER;
     let MODE = 'palm';                                   // 'palm' | 'table'
@@ -896,6 +911,21 @@
       info: window.__modelInfo || null,
       bbox: (() => { const b = new THREE.Box3(); horse.traverse(o => { if (o.isMesh && o.visible && o.geometry && o.geometry.attributes.position) { o.geometry.computeBoundingBox(); b.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); } }); if (b.isEmpty()) return null; const v = new THREE.Vector3(); b.getSize(v); return { size: v.toArray().map(x => +x.toFixed(2)), minY: +b.min.y.toFixed(3) }; })()
     });
+  </script>
+
+  <script>
+    // 导航接入点：「神话传说」「原理介绍」的目标界面尚未开发，先把点击留在本页。
+    // 界面就绪后把地址填进 NAV_ROUTES（相对路径或完整 URL）即接通，其余代码不用动。
+    (function () {
+      var NAV_ROUTES = { myth: '', principle: '' };
+      [].forEach.call(document.querySelectorAll('.entrybar .entry'), function (a) {
+        a.addEventListener('click', function (ev) {
+          if (NAV_ROUTES[a.dataset.route]) return;   // 已接入：交给浏览器正常跳转
+          ev.preventDefault();                       // 未接入：原地停留，不产生无效请求
+          if (ev.detail > 0) a.blur();               // 鼠标点完不留焦点框；键盘激活保留焦点
+        });
+      });
+    })();
   </script>
 </body>
 </html>
