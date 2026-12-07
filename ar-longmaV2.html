@@ -3,8 +3,11 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-  <title>龙马负图</title>
+  <title>龙马负图 · 掌心与案上</title>
   <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#0b0f10" />
+  <meta name="description" content="龙马负图 —— 掌心与桌面两式 WebAR：张掌召龙马，四角标定后按真实尺寸行于案上。" />
+  <link rel="preload" href="./assets/fonts/longma-serif.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="./styles/index.css" />
 </head>
 <body>
@@ -17,68 +20,83 @@
 
   <div id="start">
     <div class="pg">
-      <header id="brandbar" data-state="on">
-        <div class="seal">龍馬</div>
-        <div class="brand-text">
-          <h1 class="brand-name"><span class="typed" id="brandWord">龙马负图</span></h1>
-          <span id="ver"></span>
-        </div>
-      </header>
+      <div class="lead">
+        <header id="brandbar" data-state="on">
+          <span class="seal" aria-hidden="true">龍馬</span>
+          <span class="brand-text">
+            <span class="brand-name"><span class="typed" id="brandWord">龙马负图</span></span>
+          </span>
+        </header>
 
-      
-      <section class="hero">
-        <p class="slogan"><span class="typed" id="sloganText">龙马负图</span></p>
-        <!--div class="slogan-rule" aria-hidden="true"></div-->
-      </section>
-
-      <!-- 内容入口：神话传说（左）/ 原理介绍（右）。目标页面未开发，点击由页尾脚本留在本页 -->
-      <nav class="entrybar" aria-label="内容导航">
-        <a class="entry entry--myth" href="#myth" data-route="myth">
-          <span class="entry-label">神话传说</span>
-          <span class="entry-note">待定文字占位</span>
-        </a>
-        <a class="entry entry--principle" href="#principle" data-route="principle">
-          <span class="entry-label">原理介绍</span>
-          <span class="entry-note">待定文字占位</span>
-        </a>
-      </nav>
-
-      <div class="ctlbar" role="group" aria-label="设备与模型">
-        <label class="field"><span>摄像头</span><select id="cam"><option value="__auto__">自动（掌心用前置 / 桌面用后置）</option></select></label>
-        <button id="goBT" class="btn ghost">连接蓝牙</button>
-        <button id="goDiag" class="btn ghost">蓝牙自检</button>
-        <button id="importStart" class="btn ghost">导入模型（.glb）</button>
+        <section class="hero">
+          <p class="eyebrow">河出圖 · 洛出書</p>
+          <h1 class="slogan"><span class="typed" id="sloganText">龍馬負圖</span></h1>
+          <p class="lede">伏羲之时，龙马负图出于河。张掌于镜头之前，龙马立于掌心；四角标定于案，它便按真实尺寸行于案头。</p>
+        </section>
       </div>
 
       <section class="stage" id="stage" aria-label="龙马三维环绕展示">
         <canvas id="fx"></canvas>
+        <p class="stage-tag">龙马 · 实时环绕</p>
       </section>
 
+      <div class="act">
+        <nav class="modes" aria-label="进入方式">
+          <button id="goPalm" class="mode-card" type="button">
+            <span class="mode-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12"/><path d="M11 11.5V4a1.5 1.5 0 0 1 3 0v7.5"/><path d="M14 11.5V6a1.5 1.5 0 0 1 3 0v8"/><path d="M17 9.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1.5a6 6 0 0 1-4.6-2.1L5 15.5a1.6 1.6 0 0 1 2.4-2.1L8 14"/></svg></span>
+            <span class="mode-body">
+              <span class="mode-name">掌心控制</span>
+              <span class="mode-desc">前置摄像头 · 张掌召龙马 · 手势触发动作</span>
+            </span>
+            <span class="mode-go" aria-hidden="true">进入</span>
+          </button>
 
-      <!-- 换成真实照片：给 .mode-wrap 加 data-img，并设 --mode-img 指向图片路径 -->
-      <div class="modes">
-        <div class="mode-wrap" data-side="left">
-          <button id="goPalm" class="mode-card">
-            <span class="mode-name">掌心控制</span>
-            <span class="mode-art"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12"/><path d="M11 11.5V4a1.5 1.5 0 0 1 3 0v7.5"/><path d="M14 11.5V6a1.5 1.5 0 0 1 3 0v8"/><path d="M17 9.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1.5a6 6 0 0 1-4.6-2.1L5 15.5a1.6 1.6 0 0 1 2.4-2.1L8 14"/></svg></span>
-            <span class="mode-desc">前置摄像头 · 张掌召出龙马 · 手势触发动作</span>
+          <button id="goTable" class="mode-card" type="button">
+            <span class="mode-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h18"/><path d="M5 8v11"/><path d="M19 8v11"/><path d="M9 13h6"/></svg></span>
+            <span class="mode-body">
+              <span class="mode-name">桌面模式</span>
+              <span class="mode-desc">固定机位 · 四角标定 · 真实米制行走</span>
+            </span>
+            <span class="mode-go" aria-hidden="true">进入</span>
           </button>
-          <div class="pops" aria-hidden="true"></div>
+        </nav>
+
+        <section class="entrybar" aria-label="延伸阅读">
+          <a class="entry" href="#myth" data-route="myth">
+            <span class="entry-head">
+              <span class="entry-label">神话传说</span>
+              <span class="entry-soon">筹备中</span>
+            </span>
+            <span class="entry-note">河出图，洛出书，圣人则之。龙马自河中负图而出，伏羲因之画八卦、定人伦。</span>
+          </a>
+          <a class="entry" href="#principle" data-route="principle">
+            <span class="entry-head">
+              <span class="entry-label">原理介绍</span>
+              <span class="entry-soon">筹备中</span>
+            </span>
+            <span class="entry-note">单目视觉重建掌心坐标；四角单应求解桌面姿态，模型按真实米制落位。</span>
+          </a>
+        </section>
+      </div>
+    </div>
+
+    <div class="devbar">
+      <button id="devToggle" class="dev-toggle" type="button" aria-expanded="false" aria-controls="ctlDock">
+        <span class="dev-dot" aria-hidden="true"></span><span>设备</span>
+      </button>
+      <div id="ctlDock" class="ctlbar" hidden>
+        <label class="field"><span>摄像头</span><select id="cam"><option value="__auto__">自动（掌心前置 / 桌面后置）</option></select></label>
+        <div class="dock-row">
+          <button id="goBT" class="btn">连接蓝牙</button>
+          <button id="goDiag" class="btn">蓝牙自检</button>
+          <button id="importStart" class="btn">导入模型</button>
         </div>
-        <div class="mode-wrap" data-side="right">
-          <button id="goTable" class="mode-card">
-            <span class="mode-name">桌面模式</span>
-            <span class="mode-art"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h18"/><path d="M5 8v11"/><path d="M19 8v11"/><path d="M4 19l4-6"/><path d="M20 19l-4-6"/><path d="M9 13h6"/></svg></span>
-            <span class="mode-desc">固定机位 · 四角标定 · 龙马按真实尺寸站在桌上</span>
-          </button>
-          <div class="pops" aria-hidden="true"></div>
-        </div>
+        <p class="dock-ver" id="ver"></p>
       </div>
     </div>
 
     <footer id="footbar">
       <div class="wave" aria-hidden="true"></div>
-      <div class="wave-line" aria-hidden="true"></div>
       <p class="foot">全国仿真创新应用大赛 · 数字文创</p>
     </footer>
   </div>
@@ -173,7 +191,7 @@
     import { MODELS, a19Columns, standColumns } from './models.js?v=L2026-10-21g';
     import { homography, poseFromHomography, rectCorners, inv3, applyH } from './tablepose.js?v=L2026-10-21g';
 
-    window.__stage.useGLB('./assets/longma_zwrgj7.glb');
+    window.__stage.useGLB('./assets/longma.min.glb');
     const VER = 'L2026-10-21g';
     document.getElementById('ver').textContent = '版本 ' + VER;
     let MODE = 'palm';                                   // 'palm' | 'table'

@@ -57,13 +57,16 @@
     --sp-9: 96px;
 
     /* ---------- 字体 ---------- */
-    --font-serif: "Source Han Serif SC", "Noto Serif SC", "Songti SC", "STSong", "SimSun", "宋体", serif;
+    /* 标题宋：内置子集（assets/fonts），换机器也不会退成宋体/黑体 */
+    --font-serif: "Longma Serif", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", "宋体", serif;
     --font-sans:  system-ui, -apple-system, "Segoe UI", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif;
     --font-mono:  ui-monospace, "Cascadia Mono", "SF Mono", Consolas, "Liberation Mono", monospace;
 
     /* ---------- 字号：375→1600 线性插值 ---------- */
     --fluid: calc((100vw - 375px) / 1225);
     --fs-brand:  clamp(21px, calc(21px + 7 * var(--fluid)), 28px);
+    /* 落地页主标题 */
+    --fs-hero:   clamp(48px, calc(30px + 3.6vw), 84px);
     /* slogan 固定为品牌字的 2 倍 */
     --fs-slogan: calc(var(--fs-brand) * 2);
     --fs-mode:   clamp(17px, calc(17px + 4 * var(--fluid)), 22px);

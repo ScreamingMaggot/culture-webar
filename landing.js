@@ -530,17 +530,21 @@
         var renderer = new THREE.WebGLRenderer({ canvas: glCanvas, alpha: true, antialias: true });
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         var scene = new THREE.Scene();
-        var camera = new THREE.PerspectiveCamera(32, 1, 0.01, 100);
-        camera.position.set(0, 0, 2.3); 
-        camera.lookAt(0, 0, 0); 
+        var camera = new THREE.PerspectiveCamera(24, 1, 0.01, 100);
+        camera.position.set(0, 0.06, 2.6);
+        camera.lookAt(0, 0.02, 0);
 
-        scene.add(new THREE.HemisphereLight(0xd9fff0, 0x0b0f10, 1.1));
-        var key = new THREE.DirectionalLight(0xffffff, 1.5);
+        // 一盏环境光压底、一盏主光塑形、一盏玉色轮廓光把龙马从底色里"抠"出来
+        scene.add(new THREE.HemisphereLight(0xd9fff0, 0x0b0f10, 0.55));
+        var key = new THREE.DirectionalLight(0xffffff, 1.35);
         key.position.set(2.4, 4, 3);
         scene.add(key);
-        var rim = new THREE.DirectionalLight(0x63d8a3, 1.2);
+        var rim = new THREE.DirectionalLight(0x63d8a3, 2.2);
         rim.position.set(-3, 1.6, -2.4);
         scene.add(rim);
+        var fill = new THREE.DirectionalLight(0x9fc4ff, 0.5);
+        fill.position.set(-2.6, 0.6, 2.4);
+        scene.add(fill);
 
         var draco = new DRACOLoader(); 
         draco.setDecoderPath('./samples/three-webxr-hittest/libs/jsm/libs/draco/gltf/'); 
@@ -550,45 +554,201 @@
         scene.add(group);
         var mixer = null;
 
-        new GLTFLoader().load(url, function (gltf) {
+        var modelSize = new THREE.Vector3(1, 1, 1);   // 归一化之后的实际尺寸
+        var hasModel = false;
+
+        // 包围盒只统计可见网格：模型里常带一块隐藏的落地/参考面，
+        // 算进去会把中心推到脚下，模型就整体浮到画面上半部。
+        function visibleBox(root) {
+          var box = new THREE.Box3();
+          root.updateWorldMatrix(true, true);
+          root.traverse(function (o) {
+            if (!o.isMesh || o.visible === false || !o.geometry || !o.geometry.attributes.position) return;
+            o.geometry.computeBoundingBox();
+            box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld));
+          });
+          if (box.isEmpty()) box.setFromObject(root);
+          return box;
+        }
+
+        loader.load(url, function (gltf) {
           var root = gltf.scene;
-          var box = new THREE.Box3().setFromObject(root);
+          // 两道量测：先清掉模型自带变换量真实尺寸，缩放之后再按新中心归位。
+          // 只做一次的话，模型自身带 scale 时位置会被放大同一倍数，结果偏出画面。
+          root.position.set(0, 0, 0);
+          root.scale.setScalar(1);
+          root.quaternion.identity();
+          var box = visibleBox(root);
           var size = box.getSize(new THREE.Vector3());
-          var center = box.getCenter(new THREE.Vector3());
           var k = 1 / Math.max(size.x, size.y, size.z || 1);
+
           root.scale.setScalar(k);
-          root.position.set(-center.x * k, -center.y * k, -center.z * k);
+          box = visibleBox(root);
+          var c = box.getCenter(new THREE.Vector3());
+          root.position.set(-c.x, -c.y, -c.z);
+
+          modelSize = box.getSize(new THREE.Vector3());
+          hasModel = true;
           group.add(root);
-          if (gltf.animations && gltf.animations.length) {
-            mixer = new THREE.AnimationMixer(root);
-            mixer.clipAction(gltf.animations[0]).play();
-          }
+          // 不自动播放 GLB 自带动画：那条动画会把模型抬离原点，包围盒量出来是绑定姿态，
+          // 实际渲染却偏上一截，取景怎么调都对不上。展示区要的是稳定构图，转起来就够了。
+          autoFit();
         }, undefined, function (err) {
           console.warn('[stage] GLB 载入失败，回到程序化展示：', err && err.message);
           useProcedural();
         });
 
-        function fit() {
+        // ---------- 取景 ----------
+        // 蒙皮模型的几何包围盒量不到实际渲染姿态（差出一大截），
+        // 所以按"渲染一帧、读像素范围"来定机位：先退到 4 米测一次，
+        // 再反推相机距离与垂直偏移，换任何模型都成立。
+        var MEASURE_Z = 4;
+        var baseY = 0;
+
+        function resizeRenderer() {
           var rect = host.getBoundingClientRect();
+          if (!rect.width || !rect.height) return false;
           renderer.setSize(rect.width, rect.height, false);
           camera.aspect = rect.width / Math.max(rect.height, 1);
           camera.updateProjectionMatrix();
+          return true;
         }
-        fit();
-        window.addEventListener('resize', fit);
+
+        // 内容在画布上的像素范围（y 以顶边为 0）。
+        // 判据是"不透明 + 有亮度"；并且只取最长的连续行段：
+        // 模型里常带近黑色大平面、边角还有零星反光，整张扫一遍会把它们算进去，
+        // 量出来比肉眼看到的大一圈，取景就全偏了。
+        function measureContent() {
+          renderer.render(scene, camera);
+          var dom = renderer.domElement, gl = renderer.getContext();
+          var w = dom.width, h = dom.height;
+          var buf = new Uint8Array(w * h * 4);
+          gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+
+          function solid(p) {
+            return buf[p + 3] > 128 && (buf[p] + buf[p + 1] + buf[p + 2]) > 150;
+          }
+
+          // 每行命中数（buffer 的 y 从下往上）
+          var rowCount = new Uint32Array(h), x, y, p;
+          for (y = 0; y < h; y++) {
+            var c = 0;
+            for (x = 0; x < w; x++) if (solid((y * w + x) * 4)) c++;
+            rowCount[y] = c;
+          }
+
+          // 最长连续有内容行段
+          var bestLen = 0, bestTop = -1, bestBot = -1, curTop = -1, curLen = 0;
+          for (y = 0; y < h; y++) {
+            if (rowCount[y] > 3) {
+              if (curTop < 0) curTop = y;
+              curLen++;
+              if (curLen > bestLen) { bestLen = curLen; bestTop = curTop; bestBot = y; }
+            } else {
+              curTop = -1;
+              curLen = 0;
+            }
+          }
+          if (bestLen <= 0) return null;
+
+          // 该行段内的横向范围
+          var minX = w, maxX = -1;
+          for (y = bestTop; y <= bestBot; y++) {
+            for (x = 0; x < w; x++) if (solid((y * w + x) * 4)) { if (x < minX) minX = x; break; }
+            for (x = w - 1; x >= 0; x--) if (solid((y * w + x) * 4)) { if (x > maxX) maxX = x; break; }
+          }
+          if (maxX < 0) return null;
+
+          return {
+            w: maxX - minX + 1,
+            h: bestLen,
+            cy: h - 1 - (bestTop + bestBot) / 2,   // 换成顶边为 0
+            ch: h,
+            cw: w
+          };
+        }
+
+        function autoFit() {
+          if (!hasModel || !resizeRenderer()) return;
+
+          group.position.y = 0;
+          camera.position.set(0, 0.02, MEASURE_Z);
+          camera.lookAt(0, 0, 0);
+          camera.updateProjectionMatrix();
+
+          // 转一圈量四次取最大范围：正面、侧面、3/4 侧的投影高度差很多，
+          // 只量一个角度的话，转到别的角度就会顶出画面、腿被切掉。
+          var m = null;
+          for (var i = 0; i < 4; i++) {
+            group.rotation.y = i * Math.PI / 4;
+            var mm = measureContent();
+            if (!mm) continue;
+            if (!m) {
+              m = { w: mm.w, top: mm.cy - mm.h / 2, bottom: mm.cy + mm.h / 2, ch: mm.ch, cw: mm.cw };
+            } else {
+              m.w = Math.max(m.w, mm.w);
+              m.top = Math.min(m.top, mm.cy - mm.h / 2);
+              m.bottom = Math.max(m.bottom, mm.cy + mm.h / 2);
+            }
+          }
+          if (!m) return;
+          m.h = m.bottom - m.top;
+          m.cy = (m.top + m.bottom) / 2;
+
+          // 宽屏按高度占 60%；手机那条横带本来就不高，让它占到 76% 才不显空。
+          // 两种情况都不许横向超过 70%，免得转到侧面顶到边。
+          var fillH = camera.aspect > 1.15 ? 0.80 : 0.62;
+          var s = Math.min(fillH * m.ch / m.h, 0.86 * m.cw / m.w);
+          var z = MEASURE_Z / s;
+          camera.position.set(0, 0.02, z);
+          camera.lookAt(0, 0, 0);
+          camera.updateProjectionMatrix();
+
+          // 内容中心回到画面正中：按"测量机位"下的像素偏移折算世界位移
+          // （缩放后像素偏移同比放大，故必须用测量时的比例，不能用最终机位）
+          var worldPerPx = (2 * Math.tan(camera.fov * Math.PI / 360) * MEASURE_Z) / m.ch;
+          baseY = (m.cy - m.ch / 2) * worldPerPx;
+          group.position.y = baseY;
+
+          window.__stageInfo = {
+            camZ: +z.toFixed(2), baseY: +baseY.toFixed(3),
+            content: [m.w, Math.round(m.h)], aspect: +camera.aspect.toFixed(3)
+          };
+        }
+
+        autoFit();
+
+        // 字体/布局落定后容器尺寸会变，跟着重算
+        var refitTimer = 0;
+        function onResize() {
+          clearTimeout(refitTimer);
+          refitTimer = window.setTimeout(autoFit, 160);
+        }
+        var ro = (typeof ResizeObserver === 'function') ? new ResizeObserver(onResize) : null;
+        if (ro) ro.observe(host); else window.addEventListener('resize', onResize);
 
         glStop = function () {
           renderer.setAnimationLoop(null);
-          window.removeEventListener('resize', fit);
+          clearTimeout(refitTimer);
+          if (ro) ro.disconnect(); else window.removeEventListener('resize', onResize);
           renderer.dispose();
+        };
+
+        // 自检：现在画面里模型的世界包围盒中心（判断是否真的居中）
+        window.__stageDebug = function () {
+          var b = visibleBox(group);
+          var m = measureContent();
+          return { center: b.getCenter(new THREE.Vector3()).toArray(), size: b.getSize(new THREE.Vector3()).toArray(),
+                   camY: camera.position.y, camZ: camera.position.z, rotY: +group.rotation.y.toFixed(2), baseY: baseY,
+                   measured: m, buf: [renderer.domElement.width, renderer.domElement.height] };
         };
 
         var t0 = performance.now();
         renderer.setAnimationLoop(function (now) {
           var t = (now - t0) / 1000;
-          group.rotation.y = t * 0.28;
-          group.position.y = Math.sin(t * 0.7) * 0.02;
-          if (mixer) mixer.update(0.016);
+          // 开场停在 3/4 侧：第一眼看到的是马的侧身与背上的图，而不是正脸
+          group.rotation.y = 0.85 + t * 0.22;
+          group.position.y = baseY + Math.sin(t * 0.7) * 0.012;
           renderer.render(scene, camera);
         });
         return true;
@@ -601,8 +761,43 @@
     window.__stage = {
       get mode() { return mode; },
       dots: function () { return dots.length; },
+      /* 自检用：当前相机与模型尺寸 */
+      info: function () { return window.__stageInfo || null; },
       useGLB: useGLB,
       useProcedural: useProcedural
     };
+  })();
+
+  /* ======================================================================
+     设备面板：默认收起，点开才露出摄像头 / 蓝牙 / 导入
+     ====================================================================== */
+  (function initDock() {
+    var toggle = document.getElementById('devToggle');
+    var dock = document.getElementById('ctlDock');
+    if (!toggle || !dock) return;
+
+    function set(open) {
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      dock.hidden = !open;
+    }
+
+    toggle.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      set(dock.hidden);
+    });
+
+    document.addEventListener('click', function (ev) {
+      if (dock.hidden) return;
+      if (dock.contains(ev.target) || toggle.contains(ev.target)) return;
+      set(false);
+    });
+
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape' && !dock.hidden) { set(false); toggle.focus(); }
+    });
+
+    // 选好摄像头就收起，直接回到画面
+    var cam = document.getElementById('cam');
+    if (cam) cam.addEventListener('change', function () { set(false); });
   })();
 })();
