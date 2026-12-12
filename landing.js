@@ -516,7 +516,8 @@
       var onPages = /\.github\.io$/.test(location.hostname);
       var urls = onPages ? mirrors.concat([url]) : [url].concat(mirrors);
       prefetch = fetchModel(urls, function (p) {
-        if (stageTag) stageTag.textContent = '龙马载入中 ' + Math.round(p * 100) + '%';
+        // content-length 有时对不上（镜像给的是压缩后长度），别把百分比算成三位数
+        if (stageTag) stageTag.textContent = '龙马载入中 ' + Math.min(99, Math.round(p * 100)) + '%';
       });
       return prefetch;
     }
