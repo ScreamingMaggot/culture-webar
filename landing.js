@@ -501,6 +501,26 @@
     var IDLE_MS = 6000;         // 单源这么久没有新字节就换源
     var SLOW_MS = 9000;         // 或者：这么久还没下到一半，也换源（Pages 只肯给几 KB/s 时属于这种）
 
+    var stageTag = document.querySelector('.stage-tag');
+    var stageTagBase = stageTag ? stageTag.textContent : '';
+    var prefetch = null;
+
+    // 下载与 three.js 模块并行：initStage 一进来就先把字节要过来，
+    // 等模块 import 完直接用，省掉串行的那一段。
+    function startPrefetch(url) {
+      if (prefetch) return prefetch;
+      var name = url.split('/').pop();
+      var mirrors = MIRRORS.filter(function (u) { return u.slice(-name.length) === name; });
+      // 站点跑在 GitHub Pages 上时先走镜像：Pages 在国内实测只有几 KB/s，
+      // 同一份文件走 jsDelivr 是 2.3 MB / 8 秒。本机或其它托管仍以同目录为准。
+      var onPages = /\.github\.io$/.test(location.hostname);
+      var urls = onPages ? mirrors.concat([url]) : [url].concat(mirrors);
+      prefetch = fetchModel(urls, function (p) {
+        if (stageTag) stageTag.textContent = '龙马载入中 ' + Math.round(p * 100) + '%';
+      });
+      return prefetch;
+    }
+
     function fetchModel(urls, onprogress) {
       var i = 0;
       function next(lastErr) {
@@ -621,8 +641,8 @@
 
         // 先自己取字节（带进度与镜像切换），再交给 parse：
         // GLTFLoader.load 没法换源，也没法在中途报进度。
-        var tag = document.querySelector('.stage-tag');
-        var tagBase = tag ? tag.textContent : '';
+        var tag = stageTag;
+        var tagBase = stageTagBase;
         function onLoad(gltf) {
           glBusy = false;
           if (tag) tag.textContent = tagBase;
@@ -663,16 +683,7 @@
         }
 
         glBusy = true;
-        var name = url.split('/').pop();
-        var mirrors = MIRRORS.filter(function (u) { return u.slice(-name.length) === name; });
-        // 站点跑在 GitHub Pages 上时先走镜像：Pages 在国内实测只有几 KB/s，
-        // 同一份文件走 jsDelivr 是 2.3 MB / 8 秒。本机或其它托管仍以同目录为准。
-        var onPages = /\.github\.io$/.test(location.hostname);
-        var urls = onPages ? mirrors.concat([url]) : [url].concat(mirrors);
-        fetchModel(urls, function (p) {
-          if (!tag) return;
-          tag.textContent = '龙马载入中 ' + Math.round(p * 100) + '%';
-        }).then(function (buf) {
+        startPrefetch(url).then(function (buf) {
           loader.parse(buf, '', onLoad, onFail);
         }).catch(onFail);
 
@@ -847,6 +858,7 @@
 
     // 首屏就上真模型。点阵只作兜底：文件缺失、解码失败都会由 useGLB 内部退回，
     // 这条 catch 只是把 promise 接住，免得控制台多一条未处理拒绝。
+    startPrefetch('./assets/longma.min.glb');
     useGLB('./assets/longma.min.glb').catch(function () {});
   })();
 
