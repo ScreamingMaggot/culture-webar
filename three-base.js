@@ -21,7 +21,9 @@
   var CDNS = [
     'https://cdn.jsdelivr.net/gh/' + REPO + '/',
     'https://gcore.jsdelivr.net/gh/' + REPO + '/',
-    'https://testingcf.jsdelivr.net/gh/' + REPO + '/'
+    'https://testingcf.jsdelivr.net/gh/' + REPO + '/',
+    'https://cdn.jsdmirror.com/gh/' + REPO + '/',      // 国内线路，实测常比上面几条快
+    'https://jsd.onmicrosoft.cn/gh/' + REPO + '/'       // 同上，301 到同源镜像，聊备一格
   ];
   var PROBE = 'ar-longmaV2.html';   // 55 KB：这文件不会被重定向到 raw.githubusercontent
   var PROBE_MS = 1500;   // 55 KB 探针：1.5 秒还没下完，这条链路本身就不够快

@@ -520,6 +520,7 @@
       if (!onPages) return [url];
       return [
         'https://cdn.jsdelivr.net/gh/ScreamingMaggot/culture-webar@master/assets/' + name,
+        'https://cdn.jsdmirror.com/gh/ScreamingMaggot/culture-webar@master/assets/' + name,
         'https://gcore.jsdelivr.net/gh/ScreamingMaggot/culture-webar@master/assets/' + name,
         'https://testingcf.jsdelivr.net/gh/ScreamingMaggot/culture-webar@master/assets/' + name
       ];
