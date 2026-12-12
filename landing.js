@@ -643,6 +643,11 @@
         var GLTFLoader = mods[1].GLTFLoader;
         var DRACOLoader = mods[2].DRACOLoader;
 
+        // 换模型时要把上一次的渲染器拆掉。这里先把"上一次的拆解函数"接过来单独存着：
+        // glStop 在下面才指向本次的渲染器，onLoad 里若直接读它，拆掉的就是自己，
+        // 模型载入瞬间自转停住、画面定在第一帧（曾经线上就是这个症状）。
+        var prevStop = glStop;
+
         // 模型还在下载时先留着点阵：这一版的文件有 2 MB 出头，换画布换早了
         // 就是一片空白。等 gltf 解析完再换画布，点阵自然过渡到模型。
         var glCanvas = document.createElement('canvas');
@@ -700,7 +705,7 @@
           if (tag) tag.textContent = tagBase;
           var root = gltf.scene;
           // 解析成功，这时才把点阵画布换成 WebGL 画布
-          if (glStop) { try { glStop(); } catch (e) {} glStop = null; }
+          if (prevStop) { try { prevStop(); } catch (e) {} prevStop = null; }
           stopLoop();
           mode = 'glb';
           if (canvas.parentNode) canvas.parentNode.replaceChild(glCanvas, canvas);
@@ -725,10 +730,14 @@
           // 不自动播放 GLB 自带动画：那条动画会把模型抬离原点，包围盒量出来是绑定姿态，
           // 实际渲染却偏上一截，取景怎么调都对不上。展示区要的是稳定构图，转起来就够了。
           autoFit();
+          // 取景过程里会转着量四个角度，量完把自转循环重新挂上，
+          // 免得中途被停掉后画面停在一帧上。
+          renderer.setAnimationLoop(spin);
         }
 
         function onFail(err) {
           glBusy = false;
+          if (prevStop) { try { prevStop(); } catch (e) {} prevStop = null; }
           if (tag) tag.textContent = tagBase;
           console.warn('[stage] GLB 载入失败，回到程序化展示：', err && err.message);
           useProcedural();
@@ -812,6 +821,8 @@
         function autoFit() {
           if (!hasModel || !resizeRenderer()) return;
 
+          // 量测要转四个角度，量完回到原来的朝向，不然画面会"跳一下"
+          var keepRot = group.rotation.y;
           group.position.y = 0;
           camera.position.set(0, 0.02, MEASURE_Z);
           camera.lookAt(0, 0, 0);
@@ -850,6 +861,7 @@
           var worldPerPx = (2 * Math.tan(camera.fov * Math.PI / 360) * MEASURE_Z) / m.ch;
           baseY = (m.cy - m.ch / 2) * worldPerPx;
           group.position.y = baseY;
+          group.rotation.y = keepRot;
 
           window.__stageInfo = {
             camZ: +z.toFixed(2), baseY: +baseY.toFixed(3),
@@ -885,13 +897,14 @@
         };
 
         var t0 = performance.now();
-        renderer.setAnimationLoop(function (now) {
+        function spin(now) {
           var t = (now - t0) / 1000;
           // 开场停在 3/4 侧：第一眼先给马的侧身与背上的河图，正脸留到转过去之后
           group.rotation.y = 0.85 + t * 0.22;
           group.position.y = baseY + Math.sin(t * 0.7) * 0.012;
           renderer.render(scene, camera);
-        });
+        }
+        renderer.setAnimationLoop(spin);
         return true;
       }).catch(function (err) {
         console.warn('[stage] three.js 不可用，继续使用程序化展示：', err && err.message);
