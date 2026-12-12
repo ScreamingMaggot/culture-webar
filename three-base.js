@@ -22,7 +22,7 @@
     'https://testingcf.jsdelivr.net/gh/' + REPO + '/',
     'https://fastly.jsdelivr.net/gh/' + REPO + '/'
   ];
-  var PROBE = 'assets/hiro.png';   // 120 KB：小到不心疼，大到能测出真实速率
+  var PROBE = 'ar-longmaV2.html';   // 55 KB：这文件不会被重定向到 raw.githubusercontent
   var PROBE_MS = 2500;
   var APP = './ar-app.js?v=L2026-12-12';
 
