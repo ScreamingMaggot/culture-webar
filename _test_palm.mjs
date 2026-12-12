@@ -45,7 +45,7 @@ for (const handed of ['Right', 'Left']) {
     const zc = [f.x[1] * f.y[2] - f.x[2] * f.y[1], f.x[2] * f.y[0] - f.x[0] * f.y[2], f.x[0] * f.y[1] - f.x[1] * f.y[0]];
     if (Math.abs(d(f.x, f.y)) > 1e-9 || Math.abs(d(f.z, f.y)) > 1e-9 || Math.abs(d(f.z, f.x)) > 1e-9) bad.push('基底不正交 θ=' + Math.round(th * 180 / Math.PI));
     if (Math.hypot(...zc) < 1e-9 || d(zc, f.z) < 0.999) bad.push('基底左手系 θ=' + Math.round(th * 180 / Math.PI));
-    if (Math.abs(d(f.x, f.n) + 1) > 1e-9) bad.push('x 轴不是 -法线 θ=' + Math.round(th * 180 / Math.PI));
+    if (Math.abs(d(f.x, f.n) + 1) > 1e-9) bad.push('x 轴偏离 -法线 θ=' + Math.round(th * 180 / Math.PI));
   }
   chk(handed + ' 手：7 个旋转角全部命中真值且基底正交右手系', bad.length === 0, bad.join('; '));
 }

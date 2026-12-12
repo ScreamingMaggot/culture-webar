@@ -72,7 +72,7 @@ localhost 是安全上下文，可直接授权摄像头。
 两个页面都加了"选择摄像头后开始"启动层（`launcher.js`）：进入页面先列摄像头、选一台点"开始 AR"，黑屏就点右上"重选摄像头"换下一台。原理是 AR.js 的 `arjs` 组件支持 `deviceId` 入参（默认已是 `facingMode:environment` 后置）。脚本会自动把虚拟/隐私摄像头（AMD Privacy View / OBS / Parsec 等）排到最后。
 > 若逐台选完手机仍全黑：多半是 AR.js 默认请求 1280×720 该机型不支持，下一步可固定 `sourceWidth/sourceHeight` 或改用 MindAR 变体。
 
-### 2.1b 手机发热掉帧（不是内存泄漏，是算力/热降频）
+### 2.1b 手机发热掉帧（算力满载与热降频）
 堆平稳但 FPS 慢慢掉 = CPU/GPU 满载热降频。已内置两把几何安全的降载杠杆（不改采集尺寸、不会错位）：
 - `renderer pixelRatio` 锁 1（治 GPU）；`?dpr=2` 可恢复高清。
 - AR.js 内置性能档 `performanceProfile`，默认 `phone-normal`（处理画布 240、检测 30/s）。更省：`?profile=phone-slow`；对比：`?profile=desktop-normal`。

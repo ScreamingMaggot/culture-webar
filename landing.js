@@ -746,7 +746,7 @@
         var t0 = performance.now();
         renderer.setAnimationLoop(function (now) {
           var t = (now - t0) / 1000;
-          // 开场停在 3/4 侧：第一眼看到的是马的侧身与背上的图，而不是正脸
+          // 开场停在 3/4 侧：第一眼先给马的侧身与背上的河图，正脸留到转过去之后
           group.rotation.y = 0.85 + t * 0.22;
           group.position.y = baseY + Math.sin(t * 0.7) * 0.012;
           renderer.render(scene, camera);

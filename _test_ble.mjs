@@ -61,7 +61,7 @@ await new Promise(r => setTimeout(r, 120));
 c9.feedExternal([0xB5, 0x09]);
 const r9 = await p9;
 chk('Notify 拿不到时串口桥能补上 ack', r9.match === true && c9.lastSrc === '串口桥', JSON.stringify(r9) + ' src=' + c9.lastSrc);
-chk('结论里的来源是串口桥（不是假称 Notify）', r9.src === '串口桥', 'src=' + r9.src);
+chk('结论里的来源是串口桥（未假称 Notify）', r9.src === '串口桥', 'src=' + r9.src);
 chk('每条通道各收多少字节有分账', cOk.srcCount.Notify === 1 && c9.srcCount['串口桥'] === 2, JSON.stringify([cOk.srcCount, c9.srcCount]));
 
 // 自检面板：手机上一旦读不回，靠这几个字段定位。假特征没有 getDescriptor，必须稳当地降级成"读不到"。

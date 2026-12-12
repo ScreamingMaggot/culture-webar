@@ -374,7 +374,7 @@
     min-height: 460px;
     overflow: hidden;
     isolation: isolate;
-    /* 左缘与上下缘融进底色：用遮罩淡出，而不是盖一块底色（否则接缝会露边） */
+    /* 左缘与上下缘融进底色：遮罩淡出，避开盖底色留下的接缝 */
     -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 17%, #000 100%),
                         linear-gradient(180deg, transparent 0%, #000 9%, #000 91%, transparent 100%);
     mask-image: linear-gradient(90deg, transparent 0%, #000 17%, #000 100%),
@@ -383,7 +383,7 @@
     mask-composite: intersect;
   }
 
-  /* 背光与地光：模型从这层光里浮出来，而不是漂在黑底上 */
+  /* 背光与地光：模型从这层光里浮出来，有了落地的实感 */
   .stage::before {
     content: "";
     position: absolute;

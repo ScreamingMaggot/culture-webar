@@ -540,7 +540,7 @@
       if (!name) return;
       const hex = (prompt('指令字节（十六进制 1–2 位，如 0D）') || '').replace(/[^0-9a-fA-F]/g, '');
       const n = parseInt(hex, 16);
-      if (!hex || !Number.isFinite(n) || n > 255) { alert('不是有效的十六进制字节'); return; }
+      if (!hex || !Number.isFinite(n) || n > 255) { alert('十六进制字节无效，请重填'); return; }
       if (n === 0x71) { alert('0x71 会关掉蓝牙，不能加入'); return; }
       customCmds.push({ name: name.slice(0, 8), b: n, custom: true });
       saveCmds(); renderCmds();

@@ -64,7 +64,7 @@ chk('旋转矩阵误差 < 1e-3（最差 ' + maxR.toExponential(2) + '）', maxR 
 
 console.log('\n退化与容错：');
 chk('四点共线 → 单应判退化', poseFromHomography(homography([[0, 0], [1, 0], [2, 0], [3, 0]], [[10, 10], [20, 10], [30, 10], [40, 10]]), 600, 800, 60).ok === false, 'ok');
-// 真实场景：相机视场不是假定值（这里 45°），四点应自己解出焦距并把四角投回去
+// 真实场景：视场按实拍相机给（这里 45°），四点应自己解出焦距并把四角投回去
 const f45 = focalPx(800, 45);
 const cam2 = makeCam([0.15, 1.0, 1.2]);
 const px2 = corners.map(p => {
