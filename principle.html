@@ -209,7 +209,7 @@
       </figure>
 
             <p>从 H 还能拆出透视：把像素平移到以主点为中心后，H 的两列本应正交，这条约束直接给出焦距的平方——也就是说，<b>你拖出来的四个角，本身就决定了相机的视场</b>，渲染色透视才和那个框严丝合缝。解不出来时，回落到 60° 的默认视场。</p>
-            <p>尺度全部来自宽深两个数，所以模型是米制的：走到桌沿，就是走到桌沿；走一步 0.3 米，就是 0.3 米。代价是四角拖得不准，整个世界会跟着一起旋转、缩放——这也是「重标四角」必须留在面板上的原因。</p>
+            <p>尺度全部来自宽深两个数，所以模型是米制的：默认身高 0.3 米、走动 0.3 米每秒，走到桌沿就是走到桌沿。代价是四角拖得不准，整个世界会跟着一起旋转、缩放——这也是「重标四角」必须留在面板上的原因。</p>
           </section>
 
           <!-- ---------- 03 ---------- -->
@@ -281,7 +281,7 @@
               <div class="ba-row">
                 <div class="ba-head"><h3>取景不再写死</h3><span class="ba-tag">体验</span></div>
                 <div class="ba-cols">
-                  <div class="ba-cell"><b>之前</b><p>固定机位，1280 宽屏上模型只占 31% 高，转到四分之三侧面还会切到腿。</p></div>
+                  <div class="ba-cell"><b>之前</b><p>固定机位，1280 宽屏上模型只占三分之一高，转到四分之三侧面还会切到腿。</p></div>
                   <div class="ba-cell now"><b>现在</b><p>像素回读 + 四角取并集，1280 / 1440 / 1920 都是满幅、居中、不裁切；换任何 GLB 也不用再调参数。</p></div>
                 </div>
               </div>
@@ -334,7 +334,7 @@
                 <tr><th scope="row">展示模型</th><td class="num">2.24 MB</td><td>longma.min.glb，Draco 压缩</td></tr>
                 <tr><th scope="row">字体子集</th><td class="num">370 KB</td><td>WOFF2，仅含页面用字</td></tr>
                 <tr><th scope="row">取景测量</th><td class="num">4 × 1 帧</td><td>四个角度各回读一次像素</td></tr>
-                <tr><th scope="row">桌面标定</th><td class="num">4 点 / 8 元</td><td>一次高斯消元，约 0.1 ms</td></tr>
+                <tr><th scope="row">桌面标定</th><td class="num">4 点 / 8 元</td><td>一次高斯消元，微秒量级</td></tr>
                 <tr><th scope="row">掌心定基</th><td class="num">4 点</td><td>来自 21 点原始输出</td></tr>
                 <tr><th scope="row">首屏样式</th><td class="num">1 个入口</td><td>tokens / base / components / screens / page / reader 六层</td></tr>
               </tbody>
