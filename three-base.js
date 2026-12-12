@@ -16,14 +16,15 @@
   'use strict';
 
   var REPO = 'ScreamingMaggot/culture-webar@master';
+  // fastly 这条会 302 到 raw.githubusercontent.com：国内多半连不上，
+  // 浏览器还要为 CORS 报一次错，白等一轮，所以不列进来。
   var CDNS = [
     'https://cdn.jsdelivr.net/gh/' + REPO + '/',
     'https://gcore.jsdelivr.net/gh/' + REPO + '/',
-    'https://testingcf.jsdelivr.net/gh/' + REPO + '/',
-    'https://fastly.jsdelivr.net/gh/' + REPO + '/'
+    'https://testingcf.jsdelivr.net/gh/' + REPO + '/'
   ];
   var PROBE = 'ar-longmaV2.html';   // 55 KB：这文件不会被重定向到 raw.githubusercontent
-  var PROBE_MS = 2500;
+  var PROBE_MS = 1500;   // 55 KB 探针：1.5 秒还没下完，这条链路本身就不够快
   var APP = './ar-app.js?v=L2026-12-12';
 
   var settled = false, appInjected = false;

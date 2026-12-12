@@ -514,13 +514,14 @@
     // 两条 CDN 一起下，谁先完整到达用谁，另一条立刻掐掉。
     function modelCandidates(url) {
       var name = url.split('/').pop();
-      var base = window.__assetBase || './';
-      // 本机/自托管：同目录就在手边，不必碰 CDN。
-      if (base === './') return [url];
+      // 本站就在 GitHub Pages 上时，同目录只有几 KB/s，直接用镜像；
+      // 本机预览（含 file://）走同目录，改完立刻能看到。
+      var onPages = /\.github\.io$/.test(location.hostname);
+      if (!onPages) return [url];
       return [
-        base + 'assets/' + name,
         'https://cdn.jsdelivr.net/gh/ScreamingMaggot/culture-webar@master/assets/' + name,
-        'https://gcore.jsdelivr.net/gh/ScreamingMaggot/culture-webar@master/assets/' + name
+        'https://gcore.jsdelivr.net/gh/ScreamingMaggot/culture-webar@master/assets/' + name,
+        'https://testingcf.jsdelivr.net/gh/ScreamingMaggot/culture-webar@master/assets/' + name
       ];
     }
 
@@ -908,11 +909,10 @@
 
     // 首屏就上真模型。点阵只作兜底：文件缺失、解码失败都会由 useGLB 内部退回，
     // 这条 catch 只是把 promise 接住，免得控制台多一条未处理拒绝。
-    // 等通道探明再发请求：探路只花几十毫秒，先把 2 MB 砸到慢源上才真的亏。
-    assetBase().then(function () {
-      startPrefetch('./assets/longma.lite.glb');
-      return useGLB('./assets/longma.lite.glb');
-    }).catch(function () {});
+    // 模型下载与"测速选线路"并行：镜像地址本来就是写死的，
+    // 不必等 three-base 挑完再发请求，那 1.5 秒可以省掉。
+    startPrefetch('./assets/longma.lite.glb');
+    useGLB('./assets/longma.lite.glb').catch(function () {});
   })();
 
   /* ======================================================================
