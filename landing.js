@@ -492,6 +492,53 @@
 
     /* ---------------- 真实模型接口 ---------------- */
     var glStop = null;
+    var glBusy = false;
+
+    // 模型文件 2.2 MB，走 GitHub Pages 在国内经常只有几十 KB/s，
+    // 干等要一分多钟，看起来就跟没加载一样。所以同一份文件备一个镜像源，
+    // 单源 6 秒没进展就换下一个；两个都失败才退回点阵。
+    var MIRRORS = ['https://cdn.jsdelivr.net/gh/ScreamingMaggot/culture-webar@master/assets/longma.min.glb'];
+    var IDLE_MS = 6000;
+
+    function fetchModel(urls, onprogress) {
+      var i = 0;
+      function next(lastErr) {
+        if (i >= urls.length) return Promise.reject(lastErr || new Error('模型取不到'));
+        var url = urls[i++];
+        return new Promise(function (resolve, reject) {
+          var ctl = new AbortController();
+          var timer = 0;
+          function bump() { clearTimeout(timer); timer = setTimeout(function () { ctl.abort(); reject(new Error('超时 ' + url)); }, IDLE_MS); }
+          bump();
+          fetch(url, { signal: ctl.signal }).then(function (res) {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            var total = +res.headers.get('content-length') || 0;
+            if (!res.body || !res.body.getReader) return res.arrayBuffer();
+            var reader = res.body.getReader(), chunks = [], got = 0;
+            function pump() {
+              return reader.read().then(function (r) {
+                if (r.done) {
+                  clearTimeout(timer);
+                  var buf = new Uint8Array(got), off = 0;
+                  for (var k = 0; k < chunks.length; k++) { buf.set(chunks[k], off); off += chunks[k].length; }
+                  return buf.buffer;
+                }
+                chunks.push(r.value); got += r.value.length;
+                bump();
+                if (onprogress) onprogress(total ? got / total : 0, got, total);
+                return pump();
+              });
+            }
+            return pump();
+          }).then(function (buf) { clearTimeout(timer); resolve(buf); })
+            .catch(function (e) { clearTimeout(timer); reject(e); });
+        }).catch(function (e) {
+          console.warn('[stage] 模型源失败，换下一个：', url, e && e.message);
+          return next(e);
+        });
+      }
+      return next(null);
+    }
 
     function useProcedural() {
       if (glStop) {
@@ -569,7 +616,13 @@
           return box;
         }
 
-        loader.load(url, function (gltf) {
+        // 先自己取字节（带进度与镜像切换），再交给 parse：
+        // GLTFLoader.load 没法换源，也没法在中途报进度。
+        var tag = document.querySelector('.stage-tag');
+        var tagBase = tag ? tag.textContent : '';
+        function onLoad(gltf) {
+          glBusy = false;
+          if (tag) tag.textContent = tagBase;
           var root = gltf.scene;
           // 解析成功，这时才把点阵画布换成 WebGL 画布
           if (glStop) { try { glStop(); } catch (e) {} glStop = null; }
@@ -597,10 +650,24 @@
           // 不自动播放 GLB 自带动画：那条动画会把模型抬离原点，包围盒量出来是绑定姿态，
           // 实际渲染却偏上一截，取景怎么调都对不上。展示区要的是稳定构图，转起来就够了。
           autoFit();
-        }, undefined, function (err) {
+        }
+
+        function onFail(err) {
+          glBusy = false;
+          if (tag) tag.textContent = tagBase;
           console.warn('[stage] GLB 载入失败，回到程序化展示：', err && err.message);
           useProcedural();
-        });
+        }
+
+        glBusy = true;
+        var name = url.split('/').pop();
+        var urls = [url].concat(MIRRORS.filter(function (u) { return u.slice(-name.length) === name; }));
+        fetchModel(urls, function (p) {
+          if (!tag) return;
+          tag.textContent = '龙马载入中 ' + Math.round(p * 100) + '%';
+        }).then(function (buf) {
+          loader.parse(buf, '', onLoad, onFail);
+        }).catch(onFail);
 
         // ---------- 取景 ----------
         // 蒙皮模型的几何包围盒量不到实际渲染姿态（差出一大截），

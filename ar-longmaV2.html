@@ -191,7 +191,7 @@
     import { MODELS, a19Columns, standColumns } from './models.js?v=L2026-10-21g';
     import { homography, poseFromHomography, rectCorners, inv3, applyH } from './tablepose.js?v=L2026-10-21g';
 
-    window.__stage.useGLB('./assets/longma.min.glb');
+    // 首页 3D 展示区由 landing.js 自己加载模型（带进度与镜像换源），这里不再重复请求。
     const VER = 'L2026-10-21g';
     document.getElementById('ver').textContent = '版本 ' + VER;
     let MODE = 'palm';                                   // 'palm' | 'table'
