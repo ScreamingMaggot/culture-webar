@@ -278,10 +278,10 @@
   /* ======================================================================
      3D 展示区
      ----------------------------------------------------------------------
-     首屏加载真模型（assets/longma.min.glb）；文件缺失或解码失败时自动退回
+     首屏加载真模型（assets/longma.lite.glb）；文件缺失或解码失败时自动退回
      程序化的环绕点阵（与页面同色，无边框、无播放器）。
      手动切换：
-         window.__stage.useGLB('./assets/longma.min.glb')
+         window.__stage.useGLB('./assets/longma.lite.glb')
          window.__stage.useProcedural()
      ====================================================================== */
   (function initStage() {
@@ -494,12 +494,13 @@
     var glStop = null;
     var glBusy = false;
 
-    // 模型文件 2.2 MB，走 GitHub Pages 在国内经常只有几十 KB/s，
-    // 干等要一分多钟，看起来就跟没加载一样。所以同一份文件备一个镜像源，
-    // 单源 6 秒没进展就换下一个；两个都失败才退回点阵。
-    var MIRRORS = ['https://cdn.jsdelivr.net/gh/ScreamingMaggot/culture-webar@master/assets/longma.min.glb'];
-    var IDLE_MS = 6000;         // 单源这么久没有新字节就换源
-    var SLOW_MS = 9000;         // 或者：这么久还没下到一半，也换源（Pages 只肯给几 KB/s 时属于这种）
+    // 模型 2.2 MB：同目录（GitHub Pages）实测只有 7～30 KB/s，等完要几分钟；
+    // 同一份文件走 jsDelivr 是 200～330 KB/s。所以同源与镜像都排进候选，
+    // 顺序由 three-base.js 探到的 __assetBase 决定，一条不行再换下一条。
+    // 旧版"6 秒没进展就掐、9 秒没到一半就掐"两条规则会误杀还救得回来的源
+    // （镜像首字节常在 5～8 秒），已去掉。
+    var IDLE_MS = 12000;         // 单源这么久没有新字节才换源
+    var IDLE_FIRST_MS = 15000;   // 首字节再多给一点：TLS 握手 + 冷缓存
 
     var stageTag = document.querySelector('.stage-tag');
     var stageTagBase = stageTag ? stageTag.textContent : '';
@@ -507,32 +508,65 @@
 
     // 下载与 three.js 模块并行：initStage 一进来就先把字节要过来，
     // 等模块 import 完直接用，省掉串行的那一段。
+    //
+    // 候选要"同时开跑"而不是"一个失败再换下一个"：各节点速度波动很大，
+    // 探路时快的那个几十秒后可能只剩十几 KB/s，排队等它失败就白白拖一分钟。
+    // 两条 CDN 一起下，谁先完整到达用谁，另一条立刻掐掉。
+    function modelCandidates(url) {
+      var name = url.split('/').pop();
+      var base = window.__assetBase || './';
+      // 本机/自托管：同目录就在手边，不必碰 CDN。
+      if (base === './') return [url];
+      return [
+        base + 'assets/' + name,
+        'https://cdn.jsdelivr.net/gh/ScreamingMaggot/culture-webar@master/assets/' + name,
+        'https://gcore.jsdelivr.net/gh/ScreamingMaggot/culture-webar@master/assets/' + name
+      ];
+    }
+
     function startPrefetch(url) {
       if (prefetch) return prefetch;
-      var name = url.split('/').pop();
-      var mirrors = MIRRORS.filter(function (u) { return u.slice(-name.length) === name; });
-      // 站点跑在 GitHub Pages 上时先走镜像：Pages 在国内实测只有几 KB/s，
-      // 同一份文件走 jsDelivr 是 2.3 MB / 8 秒。本机或其它托管仍以同目录为准。
-      var onPages = /\.github\.io$/.test(location.hostname);
-      var urls = onPages ? mirrors.concat([url]) : [url].concat(mirrors);
-      prefetch = fetchModel(urls, function (p) {
+      var onp = function (p) {
         // content-length 有时对不上（镜像给的是压缩后长度），别把百分比算成三位数
         if (stageTag) stageTag.textContent = '龙马载入中 ' + Math.min(99, Math.round(p * 100)) + '%';
+      };
+      prefetch = fetchModel(modelCandidates(url), onp).catch(function (e) {
+        // CDN 全线失败（被墙、断网）再退同目录：慢，但总能到。
+        console.warn('[stage] 镜像都不可用，改用同目录：', e && e.message);
+        if (stageTag) stageTag.textContent = '龙马载入中（慢速通道）';
+        return fetchModel([url], onp);
       });
       return prefetch;
     }
 
     function fetchModel(urls, onprogress) {
-      var i = 0;
-      function next(lastErr) {
-        if (i >= urls.length) return Promise.reject(lastErr || new Error('模型取不到'));
-        var url = urls[i++];
-        return new Promise(function (resolve, reject) {
-          var ctl = new AbortController();
-          var timer = 0, t0 = Date.now(), settled = false;
-          function fail(msg) { if (settled) return; settled = true; clearTimeout(timer); ctl.abort(); reject(new Error(msg + ' ' + url)); }
-          function bump() { clearTimeout(timer); timer = setTimeout(function () { fail('超时'); }, IDLE_MS); }
-          bump();
+      return new Promise(function (resolve, reject) {
+        var ctls = [], done = false, failed = 0, best = 0;
+
+        function win(buf) {
+          if (done) return;
+          done = true;
+          ctls.forEach(function (c) { try { c.abort(); } catch (e) {} });
+          resolve(buf);
+        }
+        function lose(msg) {
+          failed++;
+          if (!done && failed >= urls.length) { done = true; reject(new Error(msg || '模型取不到')); }
+        }
+
+        urls.forEach(function (url) {
+          var ctl = new AbortController(); ctls.push(ctl);
+          var timer = 0, settled = false;
+          function fail(msg) {
+            if (settled) return;
+            settled = true; clearTimeout(timer);
+            try { ctl.abort(); } catch (e) {}
+            console.warn('[stage] 模型源失败：', url, msg);
+            lose(msg);
+          }
+          function bump(ms) { clearTimeout(timer); timer = setTimeout(function () { fail('超时'); }, ms || IDLE_MS); }
+          bump(IDLE_FIRST_MS);
+
           fetch(url, { signal: ctl.signal }).then(function (res) {
             if (!res.ok) throw new Error('HTTP ' + res.status);
             var total = +res.headers.get('content-length') || 0;
@@ -548,20 +582,25 @@
                 }
                 chunks.push(r.value); got += r.value.length;
                 bump();
-                if (onprogress) onprogress(total ? got / total : 0, got, total);
-                if (total && got < total * 0.5 && Date.now() - t0 > SLOW_MS) { fail('太慢'); return null; }
+                if (onprogress && !done) {
+                  var p = total ? got / total : 0;
+                  if (p >= best) { best = p; onprogress(p, got, total); }
+                }
                 return pump();
               });
             }
             return pump();
-          }).then(function (buf) { if (settled) return; settled = true; clearTimeout(timer); resolve(buf); })
-            .catch(function (e) { fail(e && e.message || '取模失败'); });
-        }).catch(function (e) {
-          console.warn('[stage] 模型源失败，换下一个：', url, e && e.message);
-          return next(e);
+          }).then(function (buf) {
+            if (settled) return;
+            settled = true; clearTimeout(timer);
+            win(buf);
+          }).catch(function (e) {
+            fail(e && e.message || '取模失败');
+          });
         });
-      }
-      return next(null);
+
+        if (!urls.length) reject(new Error('没有候选地址'));
+      });
     }
 
     function useProcedural() {
@@ -581,13 +620,23 @@
       return Promise.resolve(true);
     }
 
+    // three 与两个 loader 都从同一条通道取：GLTFLoader 内部的 from 'three'
+    // 走 importmap，两组模块必须来自同一个 base，否则装出两份 three。
+    function assetBase() {
+      var ready = window.__assetBaseReady || Promise.resolve(window.__assetBase || './');
+      return ready.then(function () { return window.__assetBase || './'; });
+    }
+
     function useGLB(url) {
       if (!url) return Promise.reject(new Error('useGLB 需要一个 .glb 地址'));
-      return Promise.all([
-        import('./samples/three-webxr-hittest/libs/three.module.js'),
-        import('./samples/three-webxr-hittest/libs/jsm/loaders/GLTFLoader.js'),
-        import('./samples/three-webxr-hittest/libs/jsm/loaders/DRACOLoader.js')
-      ]).then(function (mods) {
+      return assetBase().then(function (base) {
+        var LIB = base + 'samples/three-webxr-hittest/libs/';
+        return Promise.all([
+          import(LIB + 'three.module.js'),
+          import(LIB + 'jsm/loaders/GLTFLoader.js'),
+          import(LIB + 'jsm/loaders/DRACOLoader.js')
+        ]);
+      }).then(function (mods) {
         var THREE = mods[0];
         var GLTFLoader = mods[1].GLTFLoader;
         var DRACOLoader = mods[2].DRACOLoader;
@@ -616,7 +665,7 @@
         scene.add(fill);
 
         var draco = new DRACOLoader(); 
-        draco.setDecoderPath('./samples/three-webxr-hittest/libs/jsm/libs/draco/gltf/'); 
+        draco.setDecoderPath((window.__assetBase || './') + 'samples/three-webxr-hittest/libs/jsm/libs/draco/gltf/'); 
         var loader = new GLTFLoader();
         loader.setDRACOLoader(draco);
         var group = new THREE.Group();
@@ -859,8 +908,11 @@
 
     // 首屏就上真模型。点阵只作兜底：文件缺失、解码失败都会由 useGLB 内部退回，
     // 这条 catch 只是把 promise 接住，免得控制台多一条未处理拒绝。
-    startPrefetch('./assets/longma.min.glb');
-    useGLB('./assets/longma.min.glb').catch(function () {});
+    // 等通道探明再发请求：探路只花几十毫秒，先把 2 MB 砸到慢源上才真的亏。
+    assetBase().then(function () {
+      startPrefetch('./assets/longma.lite.glb');
+      return useGLB('./assets/longma.lite.glb');
+    }).catch(function () {});
   })();
 
   /* ======================================================================
