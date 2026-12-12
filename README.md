@@ -30,6 +30,20 @@ node serve.mjs --port 8123
 
   脚本从 `C:/Windows/Fonts/NotoSerifSC-VF.ttf` 取字形；换机器时改脚本里的 `SRC`。
 
+### 重型资源怎么走（three.js / 模型）
+
+`GitHub Pages` 这条链对大文件只有 7～30 KB/s（实测 2.35 MB 模型要 112 秒），
+所以 `three.module.js`、`GLTFLoader`、`DRACOLoader`、Draco 解码器和模型都改从 jsDelivr 取：
+
+| 文件 | 作用 |
+| --- | --- |
+| `three-base.js` | 拿 55 KB 文件流式测 1.5 秒，按实测速率从三条 jsDelivr 节点里挑一条，动态注入 importmap，再把 AR 主模块挂进来；本机预览固定走同目录 |
+| `ar-app.js` | 原先内联在 HTML 里的 AR 模块。模块脚本必须在 importmap 之后插入，这是它被拆出来的唯一原因，逻辑未改 |
+| `assets/longma.lite.glb` | 首页展示用模型，1.65 MB（原 2.35 MB：贴图 256、Draco 量化 10/7/9），观感一致 |
+
+`landing.js` 里模型走三条 CDN 并行下载、先到先用，CDN 全挂才退同目录慢速通道。
+本机想看 CDN 那条路径：`ar-longmaV2.html?cdn=1`；强制同目录：`?local=1`。
+
 ---
 
 ## 0. 目录结构
