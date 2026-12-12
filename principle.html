@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="rpage">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>原理介绍 · 一张图，两个尺度</title>
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#0b0f10" />
+  <meta name="description" content="龙马负图 WebAR 的实现原理：四关键点重建掌心坐标系，四角单应解出米制桌面，再用像素回读自动取景。附本次前端改进的前后对照。" />
+  <link rel="preload" href="./assets/fonts/longma-serif.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="./styles/index.css" />
+  <noscript><style>.reveal{opacity:1;transform:none}</style></noscript>
+</head>
+<body>
+  <div class="rprog" aria-hidden="true"><i></i></div>
+
+  <header class="rhead">
+    <a class="rback" href="./ar-longmaV2.html">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>
+      返回
+    </a>
+    <span class="rcrumb"><b>龙马负图</b><span>·</span><span>原理介绍</span></span>
+    <nav class="rnav" aria-label="内容导航">
+      <a href="./myth.html">神话传说</a>
+      <a href="./principle.html" aria-current="page">原理介绍</a>
+    </nav>
+    <a class="rcta" href="./ar-longmaV2.html">进入体验</a>
+  </header>
+
+  <main>
+    <div class="rwrap">
+
+      <!-- ==================== 题 ==================== -->
+      <section class="rhero">
+        <span class="rhero-side" aria-hidden="true">掌上為卷　案上為尺</span>
+        <p class="reyebrow">掌上為卷 · 案上為尺</p>
+        <h1 class="rtitle">一张图，两个尺度</h1>
+        <p class="rsub">掌心靠四个关键点，案上靠四个角点</p>
+        <p class="rlede">掌心模式把龙马放进手掌，桌面模式把它放到真实的桌面上。两条链路共用同一套模型与界面，差别只在「尺度从哪里来」：一个来自手的宽度，一个来自你拖出来的四个角。</p>
+        <div class="rstats">
+          <div class="rstat"><b>4 / 21</b><span>四点定基 · 原始二十一点</span></div>
+          <div class="rstat"><b>4 角</b><span>解 8 元一次方程</span></div>
+          <div class="rstat"><b>0.80</b><span>宽屏填充率 · 窄屏 0.62</span></div>
+          <div class="rstat"><b>2.24 MB</b><span>Draco 压缩模型</span></div>
+        </div>
+      </section>
+
+      <div class="rbody">
+
+        <aside class="rtoc" aria-label="本文目录">
+          <p class="rtoc-h">目录</p>
+          <ol>
+            <li><a href="#palm">掌心 · 四点定基</a></li>
+            <li><a href="#table">案上 · 四角单应</a></li>
+            <li><a href="#framing">取景 · 交给像素</a></li>
+            <li><a href="#ble">联动 · 一条指令</a></li>
+            <li><a href="#changes">本次改进</a></li>
+            <li><a href="#figures">数字</a></li>
+          </ol>
+        </aside>
+
+        <article class="rart">
+
+          <!-- ---------- 01 ---------- -->
+          <section class="sec reveal" id="palm">
+            <div class="sec-h"><span class="sec-no">01</span><h2>掌心 · 四点定基</h2></div>
+            <p>手部识别给出 21 个关键点，我们只用其中四个：<span class="t">0 腕</span>、<span class="t">9 中指根</span>、<span class="t">5 食指根</span>、<span class="t">17 小指根</span>。四个点两两连线，就够定出一组坐标轴了。</p>
+            <p>腕到中指根给一个方向，小指根到食指根给另一个方向；两者叉乘得到掌面法线。三轴互相正交化之后，正好可以作为三维引擎里 <span class="t">makeBasis</span> 的三列——一个属于这只手的局部坐标系，原点在掌心。</p>
+
+                  <figure class="fig reveal" id="fig-hand">
+        <div class="fig-frame">
+          <svg viewBox="0 0 560 340" role="img" aria-labelledby="figHandT">
+            <title id="figHandT">掌心坐标系：由腕、中指根、食指根、小指根四个关键点定出正交基</title>
+            <defs>
+              <marker id="arwJ" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#63d8a3"/></marker>
+              <marker id="arwR" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#e8695a"/></marker>
+            </defs>
+
+            <!-- 掌面：先铺一层淡玉色，读起来才是一块"面"而不是几根棍 -->
+            <path class="d-fill" d="M104 296C90 274 88 244 98 224 106 208 116 200 128 197L226 198C242 206 248 228 246 250 244 278 234 300 214 308 184 320 130 318 104 296Z"/>
+            <path class="d-stroke" d="M104 296C90 274 88 244 98 224 106 208 116 200 128 197L226 198C242 206 248 228 246 250 244 278 234 300 214 308 184 320 130 318 104 296Z"/>
+            <g class="d-stroke">
+              <path d="M96 262 76 238 62 218 52 204"/>
+              <path d="M108 194 103 152 99 124 96 106"/>
+              <path d="M150 190 149 140 149 108 149 88"/>
+              <path d="M196 192 199 148 202 120 204 104"/>
+              <path d="M232 202 237 168 241 146 244 132"/>
+            </g>
+
+            <path class="d-jade" d="M140 300 149 198" marker-end="url(#arwJ)"/>
+            <path class="d-axis-x" d="M232 202 114 196" marker-end="url(#arwR)"/>
+
+            <g class="d-node">
+              <circle cx="140" cy="300" r="3"/>
+              <circle cx="96" cy="262" r="3"/><circle cx="76" cy="238" r="3"/><circle cx="62" cy="218" r="3"/><circle cx="52" cy="204" r="3"/>
+              <circle cx="108" cy="194" r="3"/><circle cx="103" cy="152" r="3"/><circle cx="99" cy="124" r="3"/><circle cx="96" cy="106" r="3"/>
+              <circle cx="150" cy="190" r="3"/><circle cx="149" cy="140" r="3"/><circle cx="149" cy="108" r="3"/><circle cx="149" cy="88" r="3"/>
+              <circle cx="196" cy="192" r="3"/><circle cx="199" cy="148" r="3"/><circle cx="202" cy="120" r="3"/><circle cx="204" cy="104" r="3"/>
+              <circle cx="232" cy="202" r="3"/><circle cx="237" cy="168" r="3"/><circle cx="241" cy="146" r="3"/><circle cx="244" cy="132" r="3"/>
+            </g>
+
+            <g>
+              <circle cx="140" cy="300" r="9" fill="none" stroke="rgba(99,216,163,.35)"/>
+              <circle cx="108" cy="194" r="9" fill="none" stroke="rgba(99,216,163,.35)"/>
+              <circle cx="150" cy="190" r="9" fill="none" stroke="rgba(99,216,163,.35)"/>
+              <circle cx="232" cy="202" r="9" fill="none" stroke="rgba(99,216,163,.35)"/>
+              <circle cx="140" cy="300" r="4.5" class="d-node-c"/>
+              <circle cx="108" cy="194" r="4.5" class="d-node-c"/>
+              <circle cx="150" cy="190" r="4.5" class="d-node-c"/>
+              <circle cx="232" cy="202" r="4.5" class="d-node-c"/>
+            </g>
+            <g class="d-s" fill="#63d8a3">
+              <text x="128" y="322" text-anchor="end">0</text>
+              <text x="99" y="187" text-anchor="end">5</text>
+              <text x="159" y="181">9</text>
+              <text x="245" y="197">17</text>
+            </g>
+
+            <path class="d-jade" d="M300 76H330" marker-end="url(#arwJ)"/>
+            <text class="d-t" x="342" y="81">纵轴　腕 → 中指根</text>
+            <path class="d-axis-x" d="M300 118H330" marker-end="url(#arwR)"/>
+            <text class="d-t" x="342" y="123">横轴　小指根 → 食指根</text>
+            <circle cx="315" cy="158" r="6" fill="none" stroke="#7fb0ff" stroke-width="1.5"/>
+            <circle cx="315" cy="158" r="1.8" fill="#7fb0ff"/>
+            <text class="d-t" x="342" y="163">法线　垂直掌面 · 指向镜头</text>
+            <path class="d-faint" d="M300 198H330"/>
+            <text class="d-t" x="342" y="203">尺度　腕—中指根的距离</text>
+
+            <path class="d-faint" d="M300 228H530"/>
+            <text class="d-s" x="300" y="250">四点　0 腕 · 5 食指根</text>
+            <text class="d-s" x="300" y="268">　　　9 中指根 · 17 小指根</text>
+            <text class="d-s" x="300" y="290" fill="#6d7772">其余十七点只用来画这副手形</text>
+          </svg>
+        </div>
+        <figcaption><b>图 1</b>　四个关键点定出一个属于这只手的坐标系，其余十七点不参与计算。</figcaption>
+      </figure>
+
+            <p>位置取腕与中指根的中点，大小取这两点的距离：掌离镜头近，模型就大；掌移开，模型跟着走。左右手的判定不需要额外猜——叉乘的符号对左手和右手天然相反，用每只手一个常数抵消即可。这样一来，符号只跟手姿有关，与开场的姿势、与相机光轴都无关。</p>
+            <p>自拍画面是水平镜像显示的，所以位置和朝向必须都在「镜像之后」的空间里算。否则会出现那个经典错位：手往右倾，模型却往左旋。</p>
+            <p class="note">关键点退化（遮挡、出画）时保留上一帧姿态，不做外推：宁可短暂停顿，也不要抽搐。位置与姿态各自做平滑，系数分别取 0.5 与 0.6。</p>
+          </section>
+
+          <!-- ---------- 02 ---------- -->
+          <section class="sec reveal" id="table">
+            <div class="sec-h"><span class="sec-no">02</span><h2>案上 · 四角单应</h2></div>
+            <p>桌面模式反过来：不猜尺度，让你告诉它。屏幕上拖四个角，围出桌面上一块矩形；再填宽与深（默认 1.2 × 0.8 米）。四个角点在画面里的像素坐标，配上它们在桌面上已知的米制坐标，就是四组对应。</p>
+            <p>四组对应刚好够解一个 3×3 的单应矩阵 <span class="t jade">H</span>：八元一次方程组，高斯消元，一步到位。H 描述的是「桌面平面 → 画面像素」这张投影，反过来用，就能把画面上任意一点换算成桌面上的米制位置。</p>
+
+                  <figure class="fig reveal" id="fig-homo">
+        <div class="fig-frame">
+          <svg viewBox="0 0 560 340" role="img" aria-labelledby="figHomoT">
+            <title id="figHomoT">四角单应：画面里的四个角点与桌面上的米制矩形一一对应</title>
+            <defs>
+              <marker id="arwH" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#63d8a3"/></marker>
+            </defs>
+
+            <!-- 画面 -->
+            <rect class="d-faint" x="36" y="56" width="200" height="236"/>
+            <text class="d-s" x="44" y="74">画面 · 像素</text>
+
+            <!-- 拖出来的四角 -->
+            <path class="d-jade" d="M84 104 214 96 224 246 64 256Z"/>
+            <g class="d-node-c">
+              <circle cx="84" cy="104" r="3.6"/><circle cx="214" cy="96" r="3.6"/>
+              <circle cx="224" cy="246" r="3.6"/><circle cx="64" cy="256" r="3.6"/>
+            </g>
+            <g class="d-s">
+              <text x="76" y="98" text-anchor="end">A</text>
+              <text x="222" y="90">B</text>
+              <text x="232" y="250">C</text>
+              <text x="56" y="262" text-anchor="end">D</text>
+            </g>
+
+            <!-- 相机与视锥 -->
+            <rect class="d-stroke" x="118" y="20" width="24" height="15" rx="3"/>
+            <circle cx="130" cy="27.5" r="3.6" class="d-stroke"/>
+            <path class="d-faint" d="M122 35 84 102M138 35 212 98"/>
+
+            <!-- 单应 -->
+            <path class="d-jade" d="M250 168H292" marker-end="url(#arwH)"/>
+            <text x="268" y="152" text-anchor="middle" class="d-h">H</text>
+            <text class="d-s" x="268" y="188" text-anchor="middle">4 点 · 8 元</text>
+
+            <!-- 桌面 -->
+            <rect class="d-stroke" x="306" y="72" width="200" height="196"/>
+            <g class="d-faint">
+              <path d="M356 72V268M406 72V268M456 72V268"/>
+              <path d="M306 121H506M306 170H506M306 219H506"/>
+            </g>
+            <g class="d-node-c">
+              <circle cx="306" cy="72" r="3.6"/><circle cx="506" cy="72" r="3.6"/>
+              <circle cx="506" cy="268" r="3.6"/><circle cx="306" cy="268" r="3.6"/>
+            </g>
+            <text class="d-s" x="314" y="90">桌面 · 米</text>
+
+            <!-- 宽深 -->
+            <path class="d-faint" d="M306 62H506"/>
+            <path class="d-faint" d="M306 57V67M506 57V67"/>
+            <text class="d-s" x="406" y="50" text-anchor="middle">宽 W = 1.2 m</text>
+            <path class="d-faint" d="M516 72V268"/>
+            <path class="d-faint" d="M511 72H521M511 268H521"/>
+            <text class="d-s" x="526" y="170" text-anchor="middle" transform="rotate(90 526 170)">深 D 0.8 m</text>
+
+            <text class="d-s" x="36" y="318">四角 → 八个方程 → H（3×3）</text>
+            <text class="d-s" x="306" y="300">H · [X, Z, 1]ᵀ → [u, v, 1]ᵀ</text>
+          </svg>
+        </div>
+        <figcaption><b>图 2</b>　四个像素坐标 + 四个米制坐标，解出单应 H；反过来用它把桌面坐标投影到画面，模型就有了真实的步幅。</figcaption>
+      </figure>
+
+            <p>从 H 还能拆出透视：把像素平移到以主点为中心后，H 的两列本应正交，这条约束直接给出焦距的平方——也就是说，<b>你拖出来的四个角，本身就决定了相机的视场</b>，渲染色透视才和那个框严丝合缝。解不出来时，回落到 60° 的默认视场。</p>
+            <p>尺度全部来自宽深两个数，所以模型是米制的：走到桌沿，就是走到桌沿；走一步 0.3 米，就是 0.3 米。代价是四角拖得不准，整个世界会跟着一起旋转、缩放——这也是「重标四角」必须留在面板上的原因。</p>
+          </section>
+
+          <!-- ---------- 03 ---------- -->
+          <section class="sec reveal" id="framing">
+            <div class="sec-h"><span class="sec-no">03</span><h2>取景 · 交给像素</h2></div>
+            <p>首页那个三维展示区，最初是写死机位的：相机放在固定距离，模型缩成一小团，转到侧面还会切掉腿。问题在于模型是别人导出的，包围盒把隐藏网格、近黑色大平面都算了进去，用几何尺寸反推机位，怎么调都对不上。</p>
+            <p>后来换了个笨办法：<b>渲染一帧，把像素读回来，自己找内容在哪。</b>判定条件是「不透明且够亮」——近黑的大平面和边角的零星反光都不算。再只取最长的一段连续有内容的行，包围盒就不会被这些噪点撑大。</p>
+
+            <div class="code" aria-label="取景判据">
+              <span>solid</span> = alpha &gt; 128 &amp;&amp; r + g + b &gt; 150<br />
+              <span>rows</span>  = 每行命中像素数，取最长连续段<br />
+              <span>fill</span>  = 宽屏 0.80 · 窄屏 0.62 · 横向上限 0.86
+            </div>
+
+                  <figure class="fig reveal" id="fig-frame">
+        <div class="fig-frame">
+          <svg viewBox="0 0 560 340" role="img" aria-labelledby="figFrameT">
+            <title id="figFrameT">取景对比：固定机位与像素实测</title>
+            <defs>
+              <marker id="arwF" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 8 4 0 8Z" fill="#63d8a3"/></marker>
+            </defs>
+
+            <text class="d-s" x="40" y="44">旧 · 固定机位</text>
+            <rect class="d-faint" x="40" y="64" width="200" height="220"/>
+            <rect x="120" y="142" width="48" height="77" fill="rgba(233,236,231,.13)" stroke="rgba(233,236,231,.28)"/>
+            <text class="d-s" x="140" y="306" text-anchor="middle">占 35% 高</text>
+
+            <text class="d-s" x="320" y="44">新 · 四角实测取并集</text>
+            <rect class="d-faint" x="320" y="64" width="200" height="220"/>
+            <rect x="360" y="86" width="120" height="176" class="d-fill" stroke="#63d8a3" stroke-width="1.4"/>
+            <path class="d-faint" d="M360 86H480M360 262H480"/>
+            <text class="d-s" x="420" y="306" text-anchor="middle">占 80% 高 · 居中</text>
+
+            <path class="d-jade" d="M256 174H306" marker-end="url(#arwF)"/>
+            <text class="d-s" x="281" y="162" text-anchor="middle">回读像素</text>
+
+            <text class="d-s" x="40" y="336">相机距离 z = z₀ × ch ÷ 目标像素高</text>
+          </svg>
+        </div>
+        <figcaption><b>图 3</b>　不猜模型多大：先渲染一帧，量出内容在画面里的实际像素，再反推机位。四个角度各量一次，取并集，转到哪个角度都不会被裁。</figcaption>
+      </figure>
+
+            <p>只量一个角度不够：正面、侧面、四分之三侧面的投影高度差得远，量了正面，转到侧面就顶出画面。所以每转 45° 量一次，四个角度取并集，再按填充率反推相机距离，最后把内容中心抬回画面正中。</p>
+            <p>容器尺寸会变——字体加载完成、窗口缩放、手机转屏、面板收起。这些都挂在 <span class="t">ResizeObserver</span> 上，防抖 160 毫秒后重算，一次测量大约一帧的时间。</p>
+          </section>
+
+          <!-- ---------- 04 ---------- -->
+          <section class="sec reveal" id="ble">
+            <div class="sec-h"><span class="sec-no">04</span><h2>联动 · 一条指令</h2></div>
+            <p>手势识别出「握拳」「挥手」这类动作后，页面把对应的指令字节通过 Web Bluetooth 写进设备。判定方式很简单：<b>发送成功即显示「已发送」</b>，通信是否真的成功，看龙马有没有动——比等一个可能永远不来的回读要诚实。</p>
+            <p>兼容性上，桌面 Chrome / Edge 与安卓 Chrome 都有 Web Bluetooth；iOS Safari 没有，走同源的串口桥兜底。指令表可改，允许填入自定义字节，改完存在本地。</p>
+            <p class="note">早期版本要求「设备回读确认」才判定成功，实测在多数机型上回读窗口根本收不到数据，于是把所有发送都判成失败。现在把回读降级为可选的闭环自检，不再挡主流程。</p>
+          </section>
+
+          <!-- ---------- 05 ---------- -->
+          <section class="sec reveal" id="changes">
+            <div class="sec-h"><span class="sec-no">05</span><h2>本次改进</h2></div>
+            <p>这一版动的是「看得见的地方」，但多数根因在下面。按影响从大到小排：</p>
+
+            <div class="ba">
+              <div class="ba-row">
+                <div class="ba-head"><h3>三维展示区真的出图了</h3><span class="ba-tag">根因</span></div>
+                <div class="ba-cols">
+                  <div class="ba-cell"><b>之前</b><p>模型是 Draco 压缩的，代码却用没挂解码器的 loader 去加载。异常被 catch 吞掉，舞台上一直是程序化点阵，看起来「只是有点朴素」。</p></div>
+                  <div class="ba-cell now"><b>现在</b><p>同一个 loader 挂上 DRACOLoader，2.24 MB 的龙马正常出图，阴影、材质、转台一起生效。</p></div>
+                </div>
+              </div>
+
+              <div class="ba-row">
+                <div class="ba-head"><h3>取景不再写死</h3><span class="ba-tag">体验</span></div>
+                <div class="ba-cols">
+                  <div class="ba-cell"><b>之前</b><p>固定机位，1280 宽屏上模型只占 31% 高，转到四分之三侧面还会切到腿。</p></div>
+                  <div class="ba-cell now"><b>现在</b><p>像素回读 + 四角取并集，1280 / 1440 / 1920 都是满幅、居中、不裁切；换任何 GLB 也不用再调参数。</p></div>
+                </div>
+              </div>
+
+              <div class="ba-row">
+                <div class="ba-head"><h3>构图稳定了</h3><span class="ba-tag">体验</span></div>
+                <div class="ba-cols">
+                  <div class="ba-cell"><b>之前</b><p>GLB 自带一条动画，一播就把模型抬离原点；静态包围盒量的是绑定姿态，画面里却是另一副样子。</p></div>
+                  <div class="ba-cell now"><b>现在</b><p>展示区不自动播放自带动画，只让它转。尺寸与位置都可预测，取景才算得准。</p></div>
+                </div>
+              </div>
+
+              <div class="ba-row">
+                <div class="ba-head"><h3>字体不再看评审机器脸色</h3><span class="ba-tag">观感</span></div>
+                <div class="ba-cols">
+                  <div class="ba-cell"><b>之前</b><p>只写了字体链：思源宋体 → 宋体。别人机器上没装，标题就退回宋体，气质掉一半。</p></div>
+                  <div class="ba-cell now"><b>现在</b><p>按页面实际用字切出子集内嵌（WOFF2，约 370 KB），换机器、断网也不掉字；改文案重跑一次脚本即可。</p></div>
+                </div>
+              </div>
+
+              <div class="ba-row">
+                <div class="ba-head"><h3>手机首屏不再被切</h3><span class="ba-tag">布局</span></div>
+                <div class="ba-cols">
+                  <div class="ba-cell"><b>之前</b><p>390 × 844 的屏幕上，两枚模式入口掉到折叠线以下，得先滚一下才知道有掌心模式。</p></div>
+                  <div class="ba-cell now"><b>现在</b><p>窄屏把展示区压成一条横带，说明文字收进子页；两个入口与题名同屏可见。</p></div>
+                </div>
+              </div>
+
+              <div class="ba-row">
+                <div class="ba-head"><h3>设备操作收进抽屉</h3><span class="ba-tag">布局</span></div>
+                <div class="ba-cols">
+                  <div class="ba-cell"><b>之前</b><p>摄像头、蓝牙、自检、导入、模型、收起六个控件挤在面板头一行，手机上要横着找。</p></div>
+                  <div class="ba-cell now"><b>现在</b><p>设备类操作收进右上角「设备」抽屉，面板头只留模型与收起；主界面回到两件事：看龙马、调动作。</p></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ---------- 06 ---------- -->
+          <section class="sec reveal" id="figures">
+            <div class="sec-h"><span class="sec-no">06</span><h2>数字</h2></div>
+            <p>上面这些改动的代价与收益，能折算成数字的部分列在下面。</p>
+
+            <table class="rtable">
+              <caption>运行与资产</caption>
+              <thead>
+                <tr><th scope="col">项</th><th scope="col">值</th><th scope="col">说明</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">展示模型</th><td class="num">2.24 MB</td><td>longma.min.glb，Draco 压缩</td></tr>
+                <tr><th scope="row">字体子集</th><td class="num">370 KB</td><td>WOFF2，仅含页面用字</td></tr>
+                <tr><th scope="row">取景测量</th><td class="num">4 × 1 帧</td><td>四个角度各回读一次像素</td></tr>
+                <tr><th scope="row">桌面标定</th><td class="num">4 点 / 8 元</td><td>一次高斯消元，约 0.1 ms</td></tr>
+                <tr><th scope="row">掌心定基</th><td class="num">4 点</td><td>来自 21 点原始输出</td></tr>
+                <tr><th scope="row">首屏样式</th><td class="num">1 个入口</td><td>tokens / base / components / screens / page / reader 六层</td></tr>
+              </tbody>
+            </table>
+
+            <a class="rgo" href="./ar-longmaV2.html">
+              <span class="rgo-t">
+                <b>回首页，把它转起来看看</b>
+                <span>两张模式入口都在首屏；设备抽屉里可以换摄像头、连蓝牙、导入自己的 GLB。</span>
+              </span>
+              <span class="rgo-i" aria-hidden="true">→</span>
+            </a>
+          </section>
+
+        </article>
+      </div>
+
+      <nav class="rnext" aria-label="翻页">
+        <a class="rn" href="./myth.html">
+          <span>上一篇</span>
+          <b>神话传说</b>
+          <i>河出图，洛出书：五十五点的来历与龙马的形制。</i>
+        </a>
+        <a class="rn end" href="./ar-longmaV2.html">
+          <span>回到</span>
+          <b>龙马负图 · 首页</b>
+          <i>张掌召龙马，四角标定后行于案上。</i>
+        </a>
+      </nav>
+    </div>
+  </main>
+
+  <footer class="rfoot">
+    <div class="rwrap rfoot-in">
+      <span class="seal-s" aria-hidden="true">龍</span>
+      <span>全国仿真创新应用大赛 · 数字文创</span>
+      <a href="./ar-longmaV2.html">进入体验 →</a>
+    </div>
+  </footer>
+
+  <script src="./reader.js"></script>
+</body>
+</html>

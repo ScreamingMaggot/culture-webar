@@ -11,9 +11,10 @@
        components  chip / btn / field / slider / cmd / cmdchip
        screens     AR 运行时叠层与模式显隐
        page        落地页版式、内容入口（.entrybar）、底部光带、入场编排
+       reader      阅读页（神话传说 / 原理介绍）的长文版式
    ========================================================================== */
 
-@layer tokens, base, components, screens, page;
+@layer tokens, base, components, screens, page, reader;
 
 @import "./fonts.css";
 @import "./tokens.css";
@@ -21,3 +22,4 @@
 @import "./components.css";
 @import "./screens.css";
 @import "./landing.css";
+@import "./reader.css";

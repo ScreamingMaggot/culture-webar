@@ -17,8 +17,15 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = r"C:/Windows/Fonts/NotoSerifSC-VF.ttf"
 DST = os.path.join(ROOT, "assets", "fonts", "longma-serif.woff2")
 
-# 取字范围：页面、落地页脚本、样式里的中文（后两者主要是注释，留作保险）
-SOURCES = ["ar-longmaV2.html", "landing.js", "styles/landing.css", "styles/tokens.css"]
+# 取字范围：三个页面 + 落地页脚本 + 样式里的中文（后两者主要是注释，留作保险）
+SOURCES = [
+    "ar-longmaV2.html",
+    "myth.html",
+    "principle.html",
+    "landing.js",
+    "styles/landing.css",
+    "styles/tokens.css",
+]
 
 
 def collect() -> str:

@@ -5,6 +5,33 @@
 
 ---
 
+## V2 落地页：首页 + 两个子页
+
+新版界面在 `ar-longmaV2.html`，由 `landing.js` + `styles/` 驱动，另有两个阅读页：
+
+| 页面 | 文件 | 内容 |
+| --- | --- | --- |
+| 首页 | `ar-longmaV2.html` | 题名、龙马实时环绕、掌心 / 桌面两式入口、设备抽屉 |
+| 神话传说 | `myth.html` | 河出图、龙马形制、河图五十五点（含点阵图）、典籍四则 |
+| 原理介绍 | `principle.html` | 掌心四点定基、案上四角单应、像素取景、本次改进对照 |
+
+```bash
+node serve.mjs --port 8123
+# 首页  http://localhost:8123/ar-longmaV2.html
+```
+
+- 样式分层：`styles/index.css` → `tokens / base / components / screens / page / reader`，换肤只动 `tokens.css`。
+- 标题宋体内嵌在 `assets/fonts/longma-serif.woff2`（子集，约 370 KB），换机器不会退回系统宋体。
+  **改了页面文案要重切一次**，否则新字会回退系统字体：
+
+  ```bash
+  python tools/subset-font.py     # 需要 fontTools / brotli，读三个页面的实际用字
+  ```
+
+  脚本从 `C:/Windows/Fonts/NotoSerifSC-VF.ttf` 取字形；换机器时改脚本里的 `SRC`。
+
+---
+
 ## 0. 目录结构
 ```
 webar-demo/

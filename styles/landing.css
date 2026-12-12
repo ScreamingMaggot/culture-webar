@@ -340,16 +340,19 @@
     line-height: 1.4;
     transition: color var(--t-base) var(--ease);
   }
-  .entry-soon {
-    padding: 1px 6px;
-    border: 1px solid var(--line-2);
-    border-radius: var(--r-xs);
+  /* 右端的「阅读 →」：默认很淡，hover 才亮起来，不抢标题 */
+  .entry-go {
+    margin-left: auto;
+    padding-left: 10px;
     color: var(--muted-2);
-    font-size: 9.5px;
-    letter-spacing: .1em;
-    line-height: 1.5;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: .12em;
+    line-height: 1.6;
     white-space: nowrap;
+    transition: color var(--t-base) var(--ease), transform var(--t-base) var(--ease-out);
   }
+  .entry:hover .entry-go { color: var(--jade); transform: translateX(2px); }
   .entry-note {
     display: block;
     margin-top: 6px;

@@ -62,17 +62,17 @@
         </nav>
 
         <section class="entrybar" aria-label="延伸阅读">
-          <a class="entry" href="#myth" data-route="myth">
+          <a class="entry" href="./myth.html">
             <span class="entry-head">
               <span class="entry-label">神话传说</span>
-              <span class="entry-soon">筹备中</span>
+              <span class="entry-go" aria-hidden="true">阅读 →</span>
             </span>
             <span class="entry-note">河出图，洛出书，圣人则之。龙马自河中负图而出，伏羲因之画八卦、定人伦。</span>
           </a>
-          <a class="entry" href="#principle" data-route="principle">
+          <a class="entry" href="./principle.html">
             <span class="entry-head">
               <span class="entry-label">原理介绍</span>
-              <span class="entry-soon">筹备中</span>
+              <span class="entry-go" aria-hidden="true">阅读 →</span>
             </span>
             <span class="entry-note">单目视觉重建掌心坐标；四角单应求解桌面姿态，模型按真实米制落位。</span>
           </a>
@@ -929,21 +929,6 @@
       info: window.__modelInfo || null,
       bbox: (() => { const b = new THREE.Box3(); horse.traverse(o => { if (o.isMesh && o.visible && o.geometry && o.geometry.attributes.position) { o.geometry.computeBoundingBox(); b.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); } }); if (b.isEmpty()) return null; const v = new THREE.Vector3(); b.getSize(v); return { size: v.toArray().map(x => +x.toFixed(2)), minY: +b.min.y.toFixed(3) }; })()
     });
-  </script>
-
-  <script>
-    // 导航接入点：「神话传说」「原理介绍」的目标界面尚未开发，先把点击留在本页。
-    // 界面就绪后把地址填进 NAV_ROUTES（相对路径或完整 URL）即接通，其余代码不用动。
-    (function () {
-      var NAV_ROUTES = { myth: '', principle: '' };
-      [].forEach.call(document.querySelectorAll('.entrybar .entry'), function (a) {
-        a.addEventListener('click', function (ev) {
-          if (NAV_ROUTES[a.dataset.route]) return;   // 已接入：交给浏览器正常跳转
-          ev.preventDefault();                       // 未接入：原地停留，不产生无效请求
-          if (ev.detail > 0) a.blur();               // 鼠标点完不留焦点框；键盘激活保留焦点
-        });
-      });
-    })();
   </script>
 </body>
 </html>
