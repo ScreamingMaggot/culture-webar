@@ -498,7 +498,8 @@
     // 干等要一分多钟，看起来就跟没加载一样。所以同一份文件备一个镜像源，
     // 单源 6 秒没进展就换下一个；两个都失败才退回点阵。
     var MIRRORS = ['https://cdn.jsdelivr.net/gh/ScreamingMaggot/culture-webar@master/assets/longma.min.glb'];
-    var IDLE_MS = 6000;
+    var IDLE_MS = 6000;         // 单源这么久没有新字节就换源
+    var SLOW_MS = 9000;         // 或者：这么久还没下到一半，也换源（Pages 只肯给几 KB/s 时属于这种）
 
     function fetchModel(urls, onprogress) {
       var i = 0;
@@ -507,8 +508,9 @@
         var url = urls[i++];
         return new Promise(function (resolve, reject) {
           var ctl = new AbortController();
-          var timer = 0;
-          function bump() { clearTimeout(timer); timer = setTimeout(function () { ctl.abort(); reject(new Error('超时 ' + url)); }, IDLE_MS); }
+          var timer = 0, t0 = Date.now(), settled = false;
+          function fail(msg) { if (settled) return; settled = true; clearTimeout(timer); ctl.abort(); reject(new Error(msg + ' ' + url)); }
+          function bump() { clearTimeout(timer); timer = setTimeout(function () { fail('超时'); }, IDLE_MS); }
           bump();
           fetch(url, { signal: ctl.signal }).then(function (res) {
             if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -526,12 +528,13 @@
                 chunks.push(r.value); got += r.value.length;
                 bump();
                 if (onprogress) onprogress(total ? got / total : 0, got, total);
+                if (total && got < total * 0.5 && Date.now() - t0 > SLOW_MS) { fail('太慢'); return null; }
                 return pump();
               });
             }
             return pump();
-          }).then(function (buf) { clearTimeout(timer); resolve(buf); })
-            .catch(function (e) { clearTimeout(timer); reject(e); });
+          }).then(function (buf) { if (settled) return; settled = true; clearTimeout(timer); resolve(buf); })
+            .catch(function (e) { fail(e && e.message || '取模失败'); });
         }).catch(function (e) {
           console.warn('[stage] 模型源失败，换下一个：', url, e && e.message);
           return next(e);
@@ -661,7 +664,11 @@
 
         glBusy = true;
         var name = url.split('/').pop();
-        var urls = [url].concat(MIRRORS.filter(function (u) { return u.slice(-name.length) === name; }));
+        var mirrors = MIRRORS.filter(function (u) { return u.slice(-name.length) === name; });
+        // 站点跑在 GitHub Pages 上时先走镜像：Pages 在国内实测只有几 KB/s，
+        // 同一份文件走 jsDelivr 是 2.3 MB / 8 秒。本机或其它托管仍以同目录为准。
+        var onPages = /\.github\.io$/.test(location.hostname);
+        var urls = onPages ? mirrors.concat([url]) : [url].concat(mirrors);
         fetchModel(urls, function (p) {
           if (!tag) return;
           tag.textContent = '龙马载入中 ' + Math.round(p * 100) + '%';
