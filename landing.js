@@ -278,10 +278,10 @@
   /* ======================================================================
      3D 展示区
      ----------------------------------------------------------------------
-     默认是程序化的环绕点阵（与页面同色，无边框、无播放器）；
-     接入真实模型时调用：
-         window.__stage.useGLB('./models/longma.glb')
-     或回到程序化版本：
+     首屏加载真模型（assets/longma.min.glb）；文件缺失或解码失败时自动退回
+     程序化的环绕点阵（与页面同色，无边框、无播放器）。
+     手动切换：
+         window.__stage.useGLB('./assets/longma.min.glb')
          window.__stage.useProcedural()
      ====================================================================== */
   (function initStage() {
@@ -520,12 +520,10 @@
         var THREE = mods[0];
         var GLTFLoader = mods[1].GLTFLoader;
         var DRACOLoader = mods[2].DRACOLoader;
-        stopLoop();
-        mode = 'glb';
 
+        // 模型还在下载时先留着点阵：这一版的文件有 2 MB 出头，换画布换早了
+        // 就是一片空白。等 gltf 解析完再换画布，点阵自然过渡到模型。
         var glCanvas = document.createElement('canvas');
-        if (canvas.parentNode) canvas.parentNode.replaceChild(glCanvas, canvas);
-        canvas = glCanvas;
 
         var renderer = new THREE.WebGLRenderer({ canvas: glCanvas, alpha: true, antialias: true });
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -573,6 +571,12 @@
 
         loader.load(url, function (gltf) {
           var root = gltf.scene;
+          // 解析成功，这时才把点阵画布换成 WebGL 画布
+          if (glStop) { try { glStop(); } catch (e) {} glStop = null; }
+          stopLoop();
+          mode = 'glb';
+          if (canvas.parentNode) canvas.parentNode.replaceChild(glCanvas, canvas);
+          canvas = glCanvas;
           // 两道量测：先清掉模型自带变换量真实尺寸，缩放之后再按新中心归位。
           // 只做一次的话，模型自身带 scale 时位置会被放大同一倍数，结果偏出画面。
           root.position.set(0, 0, 0);
@@ -695,10 +699,10 @@
           m.h = m.bottom - m.top;
           m.cy = (m.top + m.bottom) / 2;
 
-          // 宽屏按高度占 60%；手机那条横带本来就不高，让它占到 76% 才不显空。
-          // 两种情况都不许横向超过 70%，免得转到侧面顶到边。
+          // 宽屏按高度占 80%；手机那条横带本来就不高，让它占到 62% 才不显空。
+          // 横向一律不超过 74%：转起来最容易顶到边的是头和尾，留出余量才不切。
           var fillH = camera.aspect > 1.15 ? 0.80 : 0.62;
-          var s = Math.min(fillH * m.ch / m.h, 0.86 * m.cw / m.w);
+          var s = Math.min(fillH * m.ch / m.h, 0.74 * m.cw / m.w);
           var z = MEASURE_Z / s;
           camera.position.set(0, 0.02, z);
           camera.lookAt(0, 0, 0);
@@ -766,6 +770,10 @@
       useGLB: useGLB,
       useProcedural: useProcedural
     };
+
+    // 首屏就上真模型。点阵只作兜底：文件缺失、解码失败都会由 useGLB 内部退回，
+    // 这条 catch 只是把 promise 接住，免得控制台多一条未处理拒绝。
+    useGLB('./assets/longma.min.glb').catch(function () {});
   })();
 
   /* ======================================================================
